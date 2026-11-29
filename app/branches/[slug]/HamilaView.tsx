@@ -355,22 +355,10 @@ export default function HamilaView({ branch }: { branch: BranchInfo }) {
               و چند دقیقه دور از شلوغی.
             </p>
 
-            <div className="cafe-actions">
-              <a href="/menu" className="cafe-button cafe-button-primary">
-                منوی کافه
-                <span>↗</span>
-              </a>
-
-              <a href={`tel:${phone}`} className="cafe-button cafe-button-secondary">
-                رزرو میز
-                <span>↗</span>
-              </a>
-            </div>
-
             {/* دو عکس کوچک منو */}
             <div className="cafe-menu-preview">
 
-              <a href="/menu" className="cafe-menu-item">
+              <div className="cafe-menu-item">
                 <div className="cafe-menu-image">
                   <img loading="lazy" decoding="async"
                     src="/img/CafeMenu.gif"
@@ -383,12 +371,10 @@ export default function HamilaView({ branch }: { branch: BranchInfo }) {
                     <strong>نوشیدنی‌ها</strong>
                     <span>HOT & COLD DRINKS</span>
                   </div>
-
-                  <span className="cafe-menu-arrow">↗</span>
                 </div>
-              </a>
+              </div>
 
-              <a href="/menu" className="cafe-menu-item">
+              <div className="cafe-menu-item">
                 <div className="cafe-menu-image">
                   <img loading="lazy" decoding="async"
                     src="/img/CafeMenu2.gif"
@@ -401,10 +387,8 @@ export default function HamilaView({ branch }: { branch: BranchInfo }) {
                     <strong>دسر و میان‌وعده</strong>
                     <span>SNACKS</span>
                   </div>
-
-                  <span className="cafe-menu-arrow">↗</span>
                 </div>
-              </a>
+              </div>
 
             </div>
           </div>

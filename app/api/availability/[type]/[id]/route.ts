@@ -124,11 +124,15 @@ export async function PUT(request: Request, { params }: Params) {
 
     const exists =
       type === "game"
-        ? await prisma.game.findUnique({ where: { id }, select: { id: true } })
-        : await prisma.event.findUnique({ where: { id }, select: { id: true } });
+        ? await prisma.game.findUnique({ where: { id }, select: { id: true, branchId: true } })
+        : await prisma.event.findUnique({ where: { id }, select: { id: true, branchId: true } });
 
     if (!exists) {
       return NextResponse.json({ error: "مورد پیدا نشد" }, { status: 404 });
+    }
+
+    if (auth.user.branchId && exists.branchId && exists.branchId !== auth.user.branchId) {
+      return NextResponse.json({ error: "این مورد متعلق به شعبه‌ی شما نیست" }, { status: 403 });
     }
 
     const owner = type === "game" ? { gameId: id } : { eventId: id };

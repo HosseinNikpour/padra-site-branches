@@ -8,6 +8,8 @@ import {
   addDays,
   dbDate,
   isValidDate,
+  bizMinutes,
+  businessNow,
   nowInTehran,
   slotsForDate,
   timeToMinutes,
@@ -239,13 +241,13 @@ export async function getSlots(
     _sum: { quantity: true },
   });
   const bookedByStart = new Map(grouped.map((row) => [row.startTime, row._sum.quantity ?? 0]));
-  const today = nowInTehran(now);
+  const today = businessNow(now);
 
   return uniqueSlots.map((slot) => {
     const booked = bookedByStart.get(slot.startTime) ?? 0;
     const remaining = Math.max(0, slot.capacity - booked);
     let status: SlotStatus = "available";
-    if (date < today.date || (date === today.date && timeToMinutes(slot.startTime) <= today.minutes)) {
+    if (date < today.date || (date === today.date && bizMinutes(slot.startTime) <= today.minutes)) {
       status = "past";
     } else if (remaining < Math.max(1, slot.minPlayers)) {
       status = "full";
@@ -312,7 +314,7 @@ export async function createBooking(input: CreateBookingInput) {
     throw new BookingError(400, "تاریخ معتبر نیست");
   }
 
-  const today = nowInTehran();
+  const today = businessNow();
 
   if (date < today.date) {
     throw new BookingError(400, "امکان رزرو برای تاریخ گذشته وجود ندارد");
@@ -340,7 +342,7 @@ export async function createBooking(input: CreateBookingInput) {
   }
 
   // مشتری حضوری ممکن است وسط نوبت برسد؛ برای پرسنل فقط نوبتِ تمام‌شده بسته است
-  if (date === today.date && timeToMinutes(input.staff ? slot.endTime : slot.startTime) <= today.minutes) {
+  if (date === today.date && bizMinutes(input.staff ? slot.endTime : slot.startTime) <= today.minutes) {
     throw new BookingError(400, "زمان این نوبت گذشته است");
   }
 
@@ -431,7 +433,8 @@ export async function changeBookingStatus(
 
   if (booking.status === status) return booking;
 
-  if (!booking.gameId && !booking.eventId && booking.birthdayPackageId && booking.branchId) {
+  // تولد و اردو (بدون بازی/ایونت)
+  if (!booking.gameId && !booking.eventId) {
     return changeBirthdayStatus(booking, status, actor);
   }
 
@@ -527,7 +530,10 @@ export async function reacquireHold(booking: {
   startTime: string;
   quantity: number;
 }) {
-  if (!booking.gameId && !booking.eventId && booking.birthdayPackageId && booking.branchId) {
+  if (!booking.gameId && !booking.eventId) {
+    // اردو ظرفیت سالن ندارد
+    if (!booking.birthdayPackageId || !booking.branchId) return true;
+
     return reacquireBirthdayHold({ ...booking, branchId: booking.branchId });
   }
 
@@ -608,14 +614,16 @@ async function changeBirthdayStatus(
   actor?: { id: number }
 ) {
   const { birthdayLockKey, countBirthdays } = await import("@/lib/birthday");
-  const branchId = booking.branchId as number;
-  const rooms = await birthdayRooms(branchId);
+  const branchId = (booking.branchId ?? 0) as number;
+  // تولد: ظرفیت سالن بررسی می‌شود؛ اردو (بدون پکیج تولد) ظرفیتی ندارد
+  const hasRoom = !!booking.birthdayPackageId && !!booking.branchId;
+  const rooms = hasRoom ? await birthdayRooms(branchId) : 1;
   const date = booking.date.toISOString().slice(0, 10);
 
   return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${birthdayLockKey(branchId, date)})`;
+    if (hasRoom) await tx.$executeRaw`SELECT pg_advisory_xact_lock(${birthdayLockKey(branchId, date)})`;
 
-    if (status !== "CANCELLED") {
+    if (status !== "CANCELLED" && hasRoom) {
       const others = await countBirthdays(tx, branchId, booking.date, booking.startTime, booking.id);
 
       if (others >= rooms) {

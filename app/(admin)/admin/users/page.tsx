@@ -1,7 +1,8 @@
 "use client";
 
 import { useFeedback } from "@/components/ui/Feedback";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { matchesQuery } from "@/lib/search";
 import {
   CrudPage,
   CrudColumns,
@@ -20,6 +21,7 @@ type User = {
   roleId?: number;
   deviceCode?: string | null;
   supervisorId?: number | null;
+  branchId?: number | null;
   role: Role;
   createdAt: string;
 };
@@ -35,6 +37,12 @@ export default function UsersPage() {
   const [roleId, setRoleId] = useState("");
   const [deviceCode, setDeviceCode] = useState("");
   const [supervisorId, setSupervisorId] = useState("");
+  const [branchId, setBranchId] = useState("");
+  const [tab, setTab] = useState<"staff" | "customers">("staff");
+  const [query, setQuery] = useState("");
+  // شعبه‌ی کاربر واردشده؛ مدیر شعبه نمی‌تواند شعبه‌ی کاربران را تغییر دهد (خالی = مدیر سیستم)
+  const [myBranchId, setMyBranchId] = useState<number | null>(null);
+  const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -46,9 +54,18 @@ export default function UsersPage() {
   const [editRoleId, setEditRoleId] = useState("");
   const [editDeviceCode, setEditDeviceCode] = useState("");
   const [editSupervisorId, setEditSupervisorId] = useState("");
+  const [editBranchId, setEditBranchId] = useState("");
   const [editPassword, setEditPassword] = useState("");
   const [editIsActive, setEditIsActive] = useState(true);
   const [editSaving, setEditSaving] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/me").then((r) => r.json()).then((d) => setMyBranchId(d?.me?.branchId ?? null)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/branches").then((r) => r.json()).then((d) => { if (Array.isArray(d)) setBranches(d); }).catch(() => {});
+  }, []);
 
   async function loadData() {
     try {
@@ -85,7 +102,7 @@ export default function UsersPage() {
       setSaving(true);
       const response = await fetch("/api/users", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), username: username.trim(), phone: phone.trim(), password, roleId: Number(roleId), deviceCode: deviceCode.trim(), supervisorId: supervisorId ? Number(supervisorId) : null }),
+        body: JSON.stringify({ name: name.trim(), username: username.trim(), phone: phone.trim(), password, roleId: Number(roleId), deviceCode: deviceCode.trim(), supervisorId: supervisorId ? Number(supervisorId) : null, branchId: branchId ? Number(branchId) : null }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "ایجاد کاربر ناموفق بود");
@@ -99,7 +116,7 @@ export default function UsersPage() {
     setEditingUser(user); setEditName(user.name); setEditUsername(user.username); setEditPhone(user.phone ?? "");
     setEditRoleId(String(user.roleId ?? user.role?.id ?? "")); setEditPassword("");
     setEditDeviceCode(user.deviceCode ?? ""); setEditSupervisorId(user.supervisorId ? String(user.supervisorId) : "");
-    setEditIsActive(user.isActive); setError(""); setSuccess("");
+    setEditBranchId(user.branchId ? String(user.branchId) : ""); setEditIsActive(user.isActive); setError(""); setSuccess("");
   }
 
   async function saveEdit(event: FormEvent<HTMLFormElement>) {
@@ -109,7 +126,7 @@ export default function UsersPage() {
     if (editPassword && editPassword.length < 8) { setError("رمز عبور جدید باید حداقل ۸ کاراکتر باشد."); return; }
     try {
       setEditSaving(true);
-      const payload: Record<string, unknown> = { id: editingUser.id, name: editName.trim(), username: editUsername.trim(), phone: editPhone.trim(), roleId: Number(editRoleId), isActive: editIsActive, deviceCode: editDeviceCode.trim(), supervisorId: editSupervisorId ? Number(editSupervisorId) : null };
+      const payload: Record<string, unknown> = { id: editingUser.id, name: editName.trim(), username: editUsername.trim(), phone: editPhone.trim(), roleId: Number(editRoleId), isActive: editIsActive, deviceCode: editDeviceCode.trim(), supervisorId: editSupervisorId ? Number(editSupervisorId) : null, branchId: editBranchId ? Number(editBranchId) : null };
       if (editPassword) payload.password = editPassword;
       const response = await fetch("/api/users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const data = await response.json();
@@ -130,20 +147,42 @@ export default function UsersPage() {
     } catch (err) { setError(err instanceof Error ? err.message : "خطا در حذف کاربر"); }
   }
 
+  const staffUsers = users.filter((u) => u.role?.code !== "CUSTOMER");
+  const customers = users.filter((u) => u.role?.code === "CUSTOMER");
+  const visibleUsers = (tab === "staff" ? staffUsers : customers).filter((u) =>
+    matchesQuery(
+      [u.name, u.username, u.phone ?? "", u.role?.name ?? "", branches.find((b) => b.id === u.branchId)?.name ?? ""].join(" "),
+      query
+    )
+  );
+
   return (
-    <CrudPage eyebrow="PADRA ADMIN" title="مدیریت کاربران" description="کاربران سامانه و نقش‌های دسترسی را مدیریت کنید." count={users.length} countLabel="کاربر">
+    <CrudPage eyebrow="PADRA ADMIN" title="مدیریت کاربران" description="کاربران سامانه و نقش‌های دسترسی را مدیریت کنید." count={visibleUsers.length} countLabel={tab === "staff" ? "کاربر" : "مشتری"}>
       {error && <div className="crud-alert crud-alert--error" role="alert">{error}</div>}
       {success && <div className="crud-alert crud-alert--success" role="status">{success}</div>}
       <CrudColumns className="crud-columns--stacked">
-        <CrudCard title="کاربران ثبت‌شده" description="فهرست کاربران و نقش‌های تعریف‌شده در سامانه" actions={<button type="button" className="crud-button crud-button--secondary" onClick={() => void loadData()} disabled={loading}>{loading ? "در حال بارگذاری..." : "بروزرسانی فهرست"}</button>}>
-          {loading ? <div className="crud-empty">در حال دریافت کاربران...</div> : users.length === 0 ? <div className="crud-empty">هنوز کاربری ثبت نشده است.</div> : (
+        <CrudCard title={tab === "staff" ? "کاربران ثبت‌شده" : "مشتریان"} description={tab === "staff" ? (myBranchId ? "پرسنل شعبه‌ی شما" : "پرسنل همه‌ی شعبه‌ها") : "مشتریانی که در سامانه ثبت‌نام کرده‌اند"} actions={<button type="button" className="crud-button crud-button--secondary" onClick={() => void loadData()} disabled={loading}>{loading ? "در حال بارگذاری..." : "بروزرسانی فهرست"}</button>}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 14 }}>
+            <button type="button" className={`crud-button ${tab === "staff" ? "" : "crud-button--secondary"}`} onClick={() => setTab("staff")}>کاربران ({staffUsers.length.toLocaleString("fa-IR")})</button>
+            <button type="button" className={`crud-button ${tab === "customers" ? "" : "crud-button--secondary"}`} onClick={() => setTab("customers")}>مشتریان ({customers.length.toLocaleString("fa-IR")})</button>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="جستجو: نام، نام کاربری، موبایل، نقش یا شعبه"
+              aria-label="جستجو در جدول"
+              style={{ flex: 1, minWidth: 220, maxWidth: 420, padding: "10px 14px", border: "1px solid #dce3e8", borderRadius: 10, font: "inherit" }}
+            />
+          </div>
+          {loading ? <div className="crud-empty">در حال دریافت...</div> : visibleUsers.length === 0 ? <div className="crud-empty">{query ? "موردی با این جستجو پیدا نشد." : tab === "staff" ? "هنوز کاربری ثبت نشده است." : "هنوز مشتری‌ای ثبت نشده است."}</div> : (
             <div className="crud-table-wrap"><table className="crud-table">
-              <thead><tr><th>کاربر</th><th>نام کاربری</th><th>موبایل</th><th>نقش</th><th>وضعیت</th><th>عملیات</th></tr></thead>
-              <tbody>{users.map((user) => <tr key={user.id}>
+              <thead><tr><th>کاربر</th><th>نام کاربری</th><th>موبایل</th><th>نقش</th><th>شعبه</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+              <tbody>{visibleUsers.map((user) => <tr key={user.id}>
                 <td><div className="crud-person"><div className="crud-person__avatar">{user.name?.charAt(0)?.toUpperCase() || "ک"}</div><div><strong>{user.name}</strong><small>شناسه #{user.id}</small></div></div></td>
                 <td><span dir="ltr">{user.username}</span></td>
                 <td><span dir="ltr">{user.phone ?? "—"}</span></td>
                 <td><span className="crud-tag">{user.role?.name || "بدون نقش"}</span></td>
+                <td>{user.role?.code === "CUSTOMER" ? "—" : branches.find((b) => b.id === user.branchId)?.name ?? "همه‌ی شعبه‌ها"}</td>
                 <td><span className={`crud-status ${user.isActive ? "" : "crud-status--inactive"}`}>{user.isActive ? "فعال" : "غیرفعال"}</span></td>
                 <td><div className="crud-row-actions"><button type="button" className="crud-button crud-button--secondary" onClick={() => startEditing(user)}>ویرایش</button><button type="button" className="crud-button crud-button--danger" onClick={() => void deleteUser(user)}>حذف</button></div></td>
               </tr>)}</tbody>
@@ -159,6 +198,7 @@ export default function UsersPage() {
             <CrudField label="شماره موبایل (برای مشتری الزامی)"><input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09123456789" dir="ltr" /></CrudField>
             <CrudField label="رمز عبور"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="حداقل ۸ کاراکتر" dir="ltr" autoComplete="new-password" required minLength={8} /></CrudField>
             <CrudField label="نقش کاربر"><select value={roleId} onChange={(e) => setRoleId(e.target.value)} required><option value="">انتخاب نقش</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select></CrudField>
+            {myBranchId === null && <CrudField label="شعبه (خالی = دسترسی به همه‌ی شعبه‌ها)"><select value={branchId} onChange={(e) => setBranchId(e.target.value)}><option value="">همه‌ی شعبه‌ها</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></CrudField>}
             <CrudField label="کد دستگاه حضور و غیاب (اختیاری)"><input value={deviceCode} onChange={(e) => setDeviceCode(e.target.value)} placeholder="مثلاً 12" dir="ltr" /></CrudField>
             <CrudField label="سوپروایزر مستقیم (اختیاری)"><select value={supervisorId} onChange={(e) => setSupervisorId(e.target.value)}><option value="">بدون سوپروایزر مستقیم</option>{users.filter((u) => u.isActive && u.role?.code !== "CUSTOMER").map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></CrudField>
             </CrudFormGrid>
@@ -177,7 +217,8 @@ export default function UsersPage() {
               <CrudField label="شماره موبایل (برای مشتری الزامی)"><input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} dir="ltr" /></CrudField>
               <CrudField label="رمز عبور جدید (اختیاری)"><input type="password" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} placeholder="بدون تغییر خالی بگذارید" dir="ltr" autoComplete="new-password" /></CrudField>
               <CrudField label="نقش کاربر"><select value={editRoleId} onChange={(e) => setEditRoleId(e.target.value)} required><option value="">انتخاب نقش</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select></CrudField>
-              <CrudField label="کد دستگاه حضور و غیاب (اختیاری)"><input value={editDeviceCode} onChange={(e) => setEditDeviceCode(e.target.value)} placeholder="مثلاً 12" dir="ltr" /></CrudField>
+              {myBranchId === null && <CrudField label="شعبه (خالی = دسترسی به همه‌ی شعبه‌ها)"><select value={editBranchId} onChange={(e) => setEditBranchId(e.target.value)}><option value="">همه‌ی شعبه‌ها</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></CrudField>}
+            <CrudField label="کد دستگاه حضور و غیاب (اختیاری)"><input value={editDeviceCode} onChange={(e) => setEditDeviceCode(e.target.value)} placeholder="مثلاً 12" dir="ltr" /></CrudField>
               <CrudField label="سوپروایزر مستقیم (اختیاری)"><select value={editSupervisorId} onChange={(e) => setEditSupervisorId(e.target.value)}><option value="">بدون سوپروایزر مستقیم</option>{users.filter((u) => u.isActive && u.id !== editingUser.id && u.role?.code !== "CUSTOMER").map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></CrudField>
             </div>
             <label className="crud-checkbox"><input type="checkbox" checked={editIsActive} onChange={(e) => setEditIsActive(e.target.checked)} /> حساب کاربر فعال باشد</label>

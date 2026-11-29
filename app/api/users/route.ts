@@ -61,14 +61,37 @@ async function otherActiveAdminExists(excludeUserId: number) {
   return count > 0;
 }
 
+/** شعبه‌ی کاربر (اختیاری) */
+async function parseBranch(raw: unknown) {
+  if (raw === null || raw === undefined || raw === "") return { branchId: null } as const;
+
+  const id = Number(raw);
+  if (!Number.isInteger(id)) return { error: "شعبه معتبر نیست" } as const;
+
+  const branch = await prisma.branch.findUnique({ where: { id }, select: { id: true } });
+
+  return branch ? ({ branchId: id } as const) : ({ error: "شعبه پیدا نشد" } as const);
+}
+
+import { userScope } from "@/lib/branch-scope";
+
+/** آیا کاربر هدف در محدوده‌ی شعبه‌ی مدیر است؟ (مدیر سیستم همیشه مجاز است) */
+async function inScope(branchId: number | null | undefined, targetId: number) {
+  if (!branchId) return true;
+
+  return (await prisma.user.count({ where: { id: targetId, ...userScope(branchId) } })) > 0;
+}
+
 export async function GET() {
   try {
     const auth = await authorize("users.view");
     if (!auth.ok) return auth.response;
 
     const users = await prisma.user.findMany({
+      // مدیر شعبه فقط پرسنل شعبه‌ی خودش (و مشتریان همان شعبه) را می‌بیند؛ مدیر سیستم همه را
+      where: userScope(auth.user.branchId),
       select: {
-        id: true, name: true, username: true, phone: true, isActive: true, roleId: true, deviceCode: true, supervisorId: true,
+        id: true, name: true, username: true, phone: true, isActive: true, roleId: true, deviceCode: true, supervisorId: true, branchId: true,
         role: { select: { id: true, name: true, code: true } },
         createdAt: true,
       },
@@ -112,9 +135,12 @@ export async function POST(request: Request) {
     const staff = await parseStaffFields(body);
     if ("error" in staff) return NextResponse.json({ error: staff.error }, { status: 400 });
 
+    const branch = await parseBranch(body.branchId);
+    if ("error" in branch) return NextResponse.json({ error: branch.error }, { status: 400 });
+
     const user = await prisma.user.create({
-      data: { name, username, phone, passwordHash: await hashPassword(password), roleId, isActive: true, deviceCode: staff.deviceCode, supervisorId: staff.supervisorId },
-      select: { id: true, name: true, username: true, phone: true, isActive: true, roleId: true, deviceCode: true, supervisorId: true, role: { select: { id: true, name: true, code: true } }, createdAt: true },
+      data: { name, username, phone, passwordHash: await hashPassword(password), roleId, isActive: true, deviceCode: staff.deviceCode, supervisorId: staff.supervisorId, branchId: auth.user.branchId ? (role.code === "CUSTOMER" ? null : auth.user.branchId) : branch.branchId },
+      select: { id: true, name: true, username: true, phone: true, isActive: true, roleId: true, deviceCode: true, supervisorId: true, branchId: true, role: { select: { id: true, name: true, code: true } }, createdAt: true },
     });
     return NextResponse.json(user, { status: 201 });
   } catch (error) {
@@ -153,6 +179,7 @@ export async function PATCH(request: Request) {
       prisma.user.findUnique({ where: { username } }),
     ]);
     if (!existingUser) return NextResponse.json({ error: "کاربر پیدا نشد" }, { status: 404 });
+    if (!(await inScope(auth.user.branchId, id))) return NextResponse.json({ error: "این کاربر متعلق به شعبه‌ی شما نیست" }, { status: 403 });
     if (duplicateUsername && duplicateUsername.id !== id) return NextResponse.json({ error: "این نام کاربری قبلاً ثبت شده است" }, { status: 409 });
     if (!role || !role.isActive) return NextResponse.json({ error: "نقش انتخاب‌شده معتبر نیست" }, { status: 400 });
     if (role.code === "CUSTOMER" && (!phone || !isValidPhone(phone))) return NextResponse.json({ error: "برای حساب مشتری شماره موبایل معتبر الزامی است" }, { status: 400 });
@@ -177,13 +204,16 @@ export async function PATCH(request: Request) {
     const staff = await parseStaffFields(body, id);
     if ("error" in staff) return NextResponse.json({ error: staff.error }, { status: 400 });
 
-    const data: { name: string; username: string; phone: string | null; roleId: number; isActive: boolean; passwordHash?: string; sessionVersion?: { increment: number }; deviceCode: string | null; supervisorId: number | null } = { name, username, phone, roleId, isActive, deviceCode: staff.deviceCode, supervisorId: staff.supervisorId };
+    const branch = await parseBranch(body.branchId);
+    if ("error" in branch) return NextResponse.json({ error: branch.error }, { status: 400 });
+
+    const data: { name: string; username: string; phone: string | null; roleId: number; isActive: boolean; passwordHash?: string; sessionVersion?: { increment: number }; deviceCode: string | null; supervisorId: number | null; branchId: number | null } = { name, username, phone, roleId, isActive, deviceCode: staff.deviceCode, supervisorId: staff.supervisorId, branchId: auth.user.branchId ? (role.code === "CUSTOMER" ? null : auth.user.branchId) : branch.branchId };
     if (password) data.passwordHash = await hashPassword(password);
     // تغییر رمز توسط مدیر، نشست‌های فعلی آن کاربر را باطل می‌کند
     if (password) data.sessionVersion = { increment: 1 };
     const user = await prisma.user.update({
       where: { id }, data,
-      select: { id: true, name: true, username: true, phone: true, isActive: true, roleId: true, deviceCode: true, supervisorId: true, role: { select: { id: true, name: true, code: true } }, createdAt: true },
+      select: { id: true, name: true, username: true, phone: true, isActive: true, roleId: true, deviceCode: true, supervisorId: true, branchId: true, role: { select: { id: true, name: true, code: true } }, createdAt: true },
     });
     return NextResponse.json(user);
   } catch (error) {
@@ -203,6 +233,7 @@ export async function DELETE(request: Request) {
     if (auth.user.id === id) return NextResponse.json({ error: "امکان حذف حساب کاربری خودتان وجود ندارد" }, { status: 400 });
     const user = await prisma.user.findUnique({ where: { id }, include: { role: { include: roleInclude } } });
     if (!user) return NextResponse.json({ error: "کاربر پیدا نشد" }, { status: 404 });
+    if (!(await inScope(auth.user.branchId, id))) return NextResponse.json({ error: "این کاربر متعلق به شعبه‌ی شما نیست" }, { status: 403 });
     if (!canManageRole(auth.user, user.role)) return NextResponse.json({ error: "اجازه‌ی حذف این کاربر را ندارید" }, { status: 403 });
     if (isAdminRole(user.role) && !(await otherActiveAdminExists(id))) {
       return NextResponse.json({ error: "حداقل یک مدیر سیستم فعال باید باقی بماند" }, { status: 400 });

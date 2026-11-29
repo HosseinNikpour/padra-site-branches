@@ -5,8 +5,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CrudCard, CrudField } from "@/components/admin/crud/CrudPage";
 import { useFeedback } from "@/components/ui/Feedback";
 import JalaliDateSelect from "@/components/staff/JalaliDateSelect";
+import StaffPartyForm from "./StaffPartyForm";
 import "@/components/staff/staff.css";
-import { nowInTehran } from "@/lib/availability";
+import { businessNow } from "@/lib/availability";
 
 type Option = { id: number; name: string };
 type Slot = {
@@ -25,9 +26,9 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
   const [games, setGames] = useState<Option[]>([]);
   const [events, setEvents] = useState<Option[]>([]);
 
-  const [type, setType] = useState<"game" | "event">("game");
+  const [type, setType] = useState<"game" | "event" | "birthday" | "camp">("game");
   const [targetId, setTargetId] = useState("");
-  const [date, setDate] = useState(() => nowInTehran().date);
+  const [date, setDate] = useState(() => businessNow().date);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [startTime, setStartTime] = useState("");
@@ -54,7 +55,7 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
     setStartTime("");
     setSlots([]);
 
-    if (!open || !targetId || !date) return;
+    if (!open || !targetId || !date || type === "birthday" || type === "camp") return;
 
     let active = true;
 
@@ -70,8 +71,9 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
     };
   }, [open, type, targetId, date]);
 
+  const isParty = type === "birthday" || type === "camp";
   const selected = slots.find((s) => s.startTime === startTime);
-  const list = type === "game" ? games : events;
+  const list = type === "event" ? events : games;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -121,22 +123,30 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
   }
 
   return (
-    <CrudCard title="ثبت رزرو حضوری" description="برای مشتری‌هایی که حضوری مراجعه کرده‌اند. پرداخت آنلاین ندارد و ظرفیت نوبت بلافاصله کم می‌شود. توضیحات اختیاری است.">
+    <CrudCard title="ثبت رزرو حضوری" description="برای مشتری‌هایی که حضوری مراجعه کرده‌اند (بازی، ایونت، تولد و اردو). پرداخت آنلاین ندارد و رزرو بلافاصله قطعی می‌شود. توضیحات اختیاری است.">
+      <div className="crud-form-grid">
+        <CrudField label="نوع">
+          <select
+            value={type}
+            onChange={(e) => {
+              setType(e.target.value as "game" | "event" | "birthday" | "camp");
+              setTargetId("");
+              setError("");
+            }}
+          >
+            <option value="game">بازی</option>
+            <option value="event">ایونت</option>
+            <option value="birthday">تولد</option>
+            <option value="camp">اردو</option>
+          </select>
+        </CrudField>
+      </div>
+
+      {isParty ? (
+        <StaffPartyForm key={type} mode={type as "birthday" | "camp"} onCreated={onCreated} onClose={() => setOpen(false)} />
+      ) : (
       <form onSubmit={submit}>
         <div className="crud-form-grid">
-          <CrudField label="نوع">
-            <select
-              value={type}
-              onChange={(e) => {
-                setType(e.target.value as "game" | "event");
-                setTargetId("");
-              }}
-            >
-              <option value="game">بازی</option>
-              <option value="event">ایونت</option>
-            </select>
-          </CrudField>
-
           <CrudField label={type === "game" ? "بازی" : "ایونت"}>
             <select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
               <option value="">انتخاب کنید</option>
@@ -216,6 +226,7 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
           </button>
         </div>
       </form>
+      )}
     </CrudCard>
   );
 }

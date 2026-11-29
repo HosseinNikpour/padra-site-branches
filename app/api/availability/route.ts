@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { authorize } from "@/lib/auth";
+import { targetScope } from "@/lib/branch-scope";
 import { prisma } from "@/lib/prisma";
 
 /** فهرست همه‌ی بازی‌ها و ایونت‌ها با تنظیمات و قوانین هفتگی (برای پنل ادمین) */
@@ -9,8 +10,12 @@ export async function GET() {
     const auth = await authorize("schedules.view");
     if (!auth.ok) return auth.response;
 
+    // کاربر شعبه‌دار فقط بازی‌ها و ایونت‌های شعبه‌ی خودش را می‌بیند
+    const scope = targetScope(auth.user.branchId);
+
     const [games, events] = await Promise.all([
       prisma.game.findMany({
+        where: scope,
         orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
         include: {
           rules: {
@@ -20,6 +25,7 @@ export async function GET() {
         },
       }),
       prisma.event.findMany({
+        where: scope,
         orderBy: { id: "asc" },
         include: {
           rules: {
@@ -29,6 +35,11 @@ export async function GET() {
         },
       }),
     ]);
+
+    // مدیر سیستم (بدون شعبه) می‌تواند بر اساس شعبه فیلتر کند
+    const branchList = auth.user.branchId
+      ? []
+      : await prisma.branch.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { id: "asc" }], select: { id: true, name: true } });
 
     const mapRules = (rules: {
       weekday: number; startTime: string; endTime: string;
@@ -43,9 +54,11 @@ export async function GET() {
     }));
 
     return NextResponse.json({
+      branches: branchList,
       games: games.map((game) => ({
         type: "game" as const,
         id: game.id,
+        branchId: game.branchId,
         name: game.name,
         isActive: game.isActive,
         settings: {
@@ -61,6 +74,7 @@ export async function GET() {
       events: events.map((event) => ({
         type: "event" as const,
         id: event.id,
+        branchId: event.branchId,
         name: event.title,
         isActive: event.isActive,
         settings: {

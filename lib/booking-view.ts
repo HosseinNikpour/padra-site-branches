@@ -1,12 +1,58 @@
 import { paymentUrlFor } from "@/lib/zarinpal";
 
-type BirthdayData = { childName?: string; age?: number; packageName?: string; branchName?: string };
+type PartyData = {
+  type?: string;
+  childName?: string;
+  age?: number;
+  guests?: number | null;
+  children?: number | null;
+  companions?: number | null;
+  people?: number;
+  coordinator?: string;
+  packageName?: string;
+  branchName?: string;
+  contentName?: string | null;
+  cakeName?: string | null;
+  extras?: { name: string }[];
+};
 
-/** عنوان رزرو تولد برای نمایش */
+/** نوع رزرو: بازی، ایونت، تولد یا اردو */
+export function bookingKind(booking: { gameId: number | null; eventId?: number | null; birthdayData?: unknown }) {
+  if (booking.gameId) return "game" as const;
+  if (booking.eventId) return "event" as const;
+
+  return (booking.birthdayData as PartyData | null)?.type === "CAMP" ? ("camp" as const) : ("birthday" as const);
+}
+
+/** عنوان رزرو تولد/اردو برای نمایش */
 export function birthdayTitle(data: unknown) {
-  const d = (data ?? {}) as BirthdayData;
+  const d = (data ?? {}) as PartyData;
+
+  if (d.type === "CAMP") return d.coordinator ? `اردو — ${d.coordinator}` : "اردو";
 
   return d.childName ? `تولد ${d.childName}${d.age ? ` (${d.age} ساله)` : ""}` : "تولد";
+}
+
+/** خلاصه‌ی جزئیات تولد/اردو برای لیست مدیریت */
+export function birthdayDetails(data: unknown) {
+  const d = (data ?? {}) as PartyData;
+  const people =
+    d.type === "CAMP"
+      ? `${d.people ?? 0} نفر`
+      : d.guests
+        ? `${d.guests} مهمان`
+        : `${d.children ?? 0} کودک + ${d.companions ?? 0} همراه`;
+
+  return [
+    d.branchName,
+    people,
+    d.packageName ? `پکیج: ${d.packageName}` : null,
+    d.contentName ? `محتوا: ${d.contentName}` : null,
+    d.cakeName ? `کیک: ${d.cakeName}` : null,
+    d.extras?.length ? `خدمات: ${d.extras.map((e) => e.name).join("، ")}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 type BookingRow = {
@@ -38,7 +84,7 @@ export function toCustomerBooking(booking: BookingRow) {
 
   return {
     id: booking.id,
-    kind: booking.gameId ? ("game" as const) : booking.birthdayData ? ("birthday" as const) : ("event" as const),
+    kind: bookingKind(booking),
     title: booking.game?.name ?? booking.event?.title ?? birthdayTitle(booking.birthdayData),
     date: booking.date.toISOString().slice(0, 10),
     startTime: booking.startTime,

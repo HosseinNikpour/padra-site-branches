@@ -106,28 +106,41 @@ export default async function HomePage() {
         <div className="pd-bgrid">
           {branches.map((b) => (
             <Link key={b.id} href={`/branches/${b.slug}`} className={`pd-bc pd-bc-${b.slug}`}>
+              <span className="pd-bc-word" aria-hidden="true">{b.slug.toUpperCase()}</span>
+
               <div className="pd-bc-art" aria-hidden="true">
                 {b.slug === "lotus" ? (
                   <>
-                    <i className="s-circle" /><i className="s-tri" /><i className="s-sq" />
+                    <i className="s-circle" />
+                    <i className="s-tri" />
+                    <i className="s-sq" />
+                    <i className="s-dia" />
                   </>
                 ) : (
                   <>
-                    <i className="r-body" /><i className="r-win" /><i className="r-fin" /><i className="r-fire" />
+                    <i className="r-orbit" />
+                    <i className="r-planet" />
+                    <span className="r-ship">
+                      <i className="r-body" />
+                      <i className="r-win" />
+                      <i className="r-fin" />
+                      <i className="r-fire" />
+                    </span>
                   </>
                 )}
               </div>
+
               <div className="pd-bc-body">
                 <span className="pd-bc-tag">{b.slug === "lotus" ? "SQUID" : "SAFINE"}</span>
                 <h3>{b.name}</h3>
                 {b.area && <div className="pd-bc-area">{b.area}</div>}
                 {b.description && <p>{b.description}</p>}
                 <div className="pd-chips">
-                  {b.games.slice(0, 5).map((g) => (
+                  {b.games.slice(0, 4).map((g) => (
                     <span key={g.id}>{g.name}</span>
                   ))}
                 </div>
-                <span className="pd-bc-go">ورود به شعبه ←</span>
+                <span className="pd-bc-cta">ورود به شعبه <i>←</i></span>
               </div>
             </Link>
           ))}

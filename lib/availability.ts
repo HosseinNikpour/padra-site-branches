@@ -95,6 +95,39 @@ export function nowInTehran(now: Date = new Date()) {
 }
 
 /**
+ * «روز کاری» از این ساعت (دقیقه از نیمه‌شب) شروع می‌شود، نه از ۰۰:۰۰.
+ * ساعت‌های ۰۰:۰۰ تا قبل از آن جزو «روز کاری قبل» حساب می‌شوند؛
+ * پس سانس ۲۳:۰۰ تا ۰۱:۰۰ بامداد، متعلق به همان روزی است که شروع شده است.
+ */
+export const BUSINESS_DAY_START_MINUTES = 6 * 60;
+
+/** دقیقه‌ی ساعت در «روز کاری»؛ مثلاً ۰۱:۰۰ → ۱۵۰۰ (یعنی ۲۵:۰۰ همان روز کاری) */
+export function bizMinutes(time: string) {
+  const m = timeToMinutes(time);
+
+  return m < BUSINESS_DAY_START_MINUTES ? m + 1440 : m;
+}
+
+/** تاریخ و دقیقه‌ی فعلی در «روز کاری»؛ ساعت ۰۰:۳۰ بامداد هنوز روز کاریِ دیروز است. */
+export function businessNow(now: Date = new Date()) {
+  const clock = nowInTehran(now);
+
+  return clock.minutes < BUSINESS_DAY_START_MINUTES
+    ? { date: addDays(clock.date, -1), minutes: clock.minutes + 1440 }
+    : clock;
+}
+
+/** بازه‌ی یک قانون بر حسب دقیقه‌ی روز کاری؛ پایانِ کوچک‌تر/مساوی شروع یعنی روز بعد */
+function absRange(range: TimeRange) {
+  const start = bizMinutes(range.startTime);
+  let end = bizMinutes(range.endTime);
+
+  if (end <= start) end += 1440;
+
+  return [start, end] as const;
+}
+
+/**
  * ساخت نوبت‌ها برای یک روز هفته.
  * مثال: ۱۰:۰۰ تا ۱۵:۳۰ با مدت ۲۰ و فاصله‌ی ۱۰ ←
  * ۱۰:۰۰-۱۰:۲۰ ، ۱۰:۳۰-۱۰:۵۰ ، ... ، ۱۵:۰۰-۱۵:۲۰
@@ -113,25 +146,20 @@ export function generateSlots(
   for (const range of ranges) {
     if (!isValidTime(range.startTime) || !isValidTime(range.endTime)) continue;
 
-    const end = timeToMinutes(range.endTime);
+    const [start, end] = absRange(range);
 
-    for (
-      let current = timeToMinutes(range.startTime);
-      current + durationMinutes <= end;
-      current += durationMinutes + gap
-    ) {
-      const startTime = minutesToTime(current);
+    for (let current = start; current + durationMinutes <= end; current += durationMinutes + gap) {
+      // ساعت‌های بعد از نیمه‌شب با پیمانه‌ی ۲۴ ساعت نوشته می‌شوند (مثلاً ۲۵:۰۰ ← ۰۱:۰۰)
+      const startTime = minutesToTime(current % 1440);
 
       slots.set(startTime, {
         startTime,
-        endTime: minutesToTime(current + durationMinutes),
+        endTime: minutesToTime((current + durationMinutes) % 1440),
       });
     }
   }
 
-  return [...slots.values()].sort((a, b) =>
-    a.startTime.localeCompare(b.startTime)
-  );
+  return [...slots.values()].sort((a, b) => bizMinutes(a.startTime) - bizMinutes(b.startTime));
 }
 
 export function slotsForDate(
@@ -164,29 +192,32 @@ export function validateRules(rules: Rule[]): string | null {
       return "ساعت‌ها باید با فرمت HH:mm باشند";
     }
 
-    if (timeToMinutes(rule.endTime) <= timeToMinutes(rule.startTime)) {
-      return "ساعت پایان باید بعد از ساعت شروع باشد";
+    // پایانِ کوچک‌تر از شروع یعنی بعد از نیمه‌شب (مثلاً ۱۸:۰۰ تا ۰۱:۰۰)
+    if (rule.startTime === rule.endTime) {
+      return "ساعت شروع و پایان نمی‌تواند یکی باشد";
     }
   }
 
   for (const day of WEEKDAYS) {
     const sorted = rules
       .filter((rule) => rule.weekday === day.value)
-      .sort(
-        (a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime)
-      );
+      .sort((a, b) => absRange(a)[0] - absRange(b)[0]);
 
     for (let i = 1; i < sorted.length; i++) {
-      if (
-        timeToMinutes(sorted[i].startTime) <
-        timeToMinutes(sorted[i - 1].endTime)
-      ) {
+      if (absRange(sorted[i])[0] < absRange(sorted[i - 1])[1]) {
         return `بازه‌های روز ${day.label} با هم هم‌پوشانی دارند`;
       }
     }
   }
 
   return null;
+}
+
+/** از متن ظرفیت بازی (مثلاً «۴ تا ۲۶ نفر») بیشترین عدد را می‌گیرد؛ اگر عددی نبود null. */
+export function playersFromText(text: string): number | null {
+  const numbers = (normalizeDigits(text).match(/\d+/g) ?? []).map(Number).filter((n) => n >= 1 && n <= 500);
+
+  return numbers.length ? Math.max(...numbers) : null;
 }
 
 /** اعداد فارسی/عربی را به انگلیسی تبدیل می‌کند. */

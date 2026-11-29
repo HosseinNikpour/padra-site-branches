@@ -8,7 +8,7 @@ import "./availability.css";
 
 type TargetType = "game" | "event";
 type Settings = { durationMinutes: number; gapMinutes: number; minPlayers: number; maxPlayers: number; capacity: number; price: number };
-type Item = { type: TargetType; id: number; name: string; isActive: boolean; settings: Settings; rules: Rule[] };
+type Item = { type: TargetType; id: number; name: string; isActive: boolean; branchId?: number | null; settings: Settings; rules: Rule[] };
 type DayConfig = Settings & { ranges: TimeRange[] };
 type WeekConfig = Record<number, DayConfig>;
 const defaults: Settings = { durationMinutes: 20, gapMinutes: 10, minPlayers: 1, maxPlayers: 10, capacity: 10, price: 0 };
@@ -46,6 +46,8 @@ export default function AdminAvailabilityPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
+  const [branchFilter, setBranchFilter] = useState("");
   const [tab, setTab] = useState<TargetType>("game");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [week, setWeek] = useState<WeekConfig | null>(null);
@@ -60,13 +62,17 @@ export default function AdminAvailabilityPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "خطا در دریافت اطلاعات");
       setItems([...data.games, ...data.events]);
+      setBranches(Array.isArray(data.branches) ? data.branches : []);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "خطا در دریافت اطلاعات");
     } finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const visibleItems = useMemo(() => items.filter((item) => item.type === tab), [items, tab]);
+  const visibleItems = useMemo(
+    () => items.filter((item) => item.type === tab && (!branchFilter || String(item.branchId ?? "") === branchFilter)),
+    [items, tab, branchFilter]
+  );
   const selected = useMemo(() => items.find((item) => item.type === tab && item.id === selectedId) ?? null, [items, tab, selectedId]);
 
   function select(item: Item) {
@@ -126,7 +132,7 @@ export default function AdminAvailabilityPage() {
     finally { setSaving(false); }
   }
 
-  return <CrudPage eyebrow="PADRA SCHEDULING" title="زمان‌بندی بازی‌ها و ایونت‌ها" description="تمام تنظیمات هر روز مستقل است؛ سانس‌ها خودکار ساخته می‌شوند و ظرفیت بر اساس رزروهای واقعی محاسبه می‌شود.">
+  return <CrudPage eyebrow="PADRA SCHEDULING" title="زمان‌بندی بازی‌ها و ایونت‌ها" description="تمام تنظیمات هر روز مستقل است؛ سانس‌ها خودکار ساخته می‌شوند و ظرفیت بر اساس رزروهای واقعی محاسبه می‌شود. برای سانس بعد از نیمه‌شب، ساعت پایان را کوچک‌تر از شروع بگذارید (مثلاً از ۱۸:۰۰ تا ۰۱:۰۰)؛ روز کاری از ساعت ۰۶:۰۰ صبح شروع می‌شود و سانس‌های بعد از نیمه‌شب جزو همان روز حساب می‌شوند.">
     {loadError && <div className="crud-alert crud-alert--error" role="alert">{loadError}</div>}
     <div className="av-layout">
       <CrudCard title="انتخاب مورد">
@@ -134,6 +140,14 @@ export default function AdminAvailabilityPage() {
           <button type="button" className={tab === "game" ? "active" : ""} onClick={() => changeTab("game")}>بازی‌ها</button>
           <button type="button" className={tab === "event" ? "active" : ""} onClick={() => changeTab("event")}>ایونت‌ها</button>
         </div>
+        {branches.length > 0 && (
+          <div style={{ margin: "0 0 12px" }}>
+            <select value={branchFilter} onChange={(e) => { setBranchFilter(e.target.value); setSelectedId(null); setWeek(null); }} aria-label="فیلتر شعبه">
+              <option value="">همه‌ی شعبه‌ها</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </div>
+        )}
         {loading ? <div className="crud-empty">در حال دریافت...</div> : visibleItems.length === 0 ? <div className="crud-empty">موردی وجود ندارد.</div> : <div className="av-list">{visibleItems.map((item) => <button type="button" key={`${item.type}-${item.id}`} className={`av-item ${selectedId === item.id ? "active" : ""} ${item.isActive ? "" : "inactive"}`} onClick={() => select(item)}><strong>{item.name}</strong><small>{fa(new Set(item.rules.map((r) => r.weekday)).size)} روز فعال</small></button>)}</div>}
       </CrudCard>
       {selected && week ? <CrudCard title={selected.name} description={!selected.isActive ? "این مورد غیرفعال است و در صفحه رزرو نمایش داده نمی‌شود." : undefined}>

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { parseMinutes } from "@/lib/availability";
+import { parseMinutes, playersFromText } from "@/lib/availability";
 import { authorize, hasAccess } from "@/lib/auth";
 
 export async function GET(request: Request) {
@@ -104,6 +104,8 @@ export async function POST(request: Request) {
         // اگر مدت بازی عدد داشته باشد (مثلاً «۲۰ دقیقه»)، مدت واقعی نوبت‌ها هم همان می‌شود
         ...(parseMinutes(duration) ? { durationMinutes: parseMinutes(duration) as number } : {}),
         capacity,
+        // ظرفیت واقعی نوبت‌ها از عدد داخل متن ظرفیت (مثلاً «۲۶ نفر») گرفته می‌شود
+        ...(playersFromText(capacity) ? { maxPlayers: playersFromText(capacity) as number } : {}),
         price,
         sortOrder,
         isActive,

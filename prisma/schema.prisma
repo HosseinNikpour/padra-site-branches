@@ -34,6 +34,8 @@ model Branch {
   events   Event[]
   bookings Booking[]
   birthdayPackages BirthdayPackage[]
+  joinRequests     JoinRequest[]
+  users            User[]
 }
 
 // =========================
@@ -374,6 +376,10 @@ model User {
   supervisor   User?   @relation("Supervision", fields: [supervisorId], references: [id], onDelete: SetNull)
   team         User[]  @relation("Supervision")
 
+  // شعبه‌ی کاربر؛ خالی = دسترسی به همه‌ی شعبه‌ها (مدیریت کل)
+  branchId Int?
+  branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
   bookings         Booking[]
   tasksCreated     Task[]             @relation("TaskCreator")
   taskAssignments  TaskAssignment[]
@@ -679,4 +685,40 @@ model BirthdayPackage {
 
   @@index([kind, isActive])
   @@index([branchId])
+}
+
+
+// =========================
+// Join requests (درخواست همگروهی؛ مثلاً لیزرتگ برای گروه‌های کمتر از ۱۰ نفر)
+// =========================
+
+model JoinRequest {
+  id Int @id @default(autoincrement())
+
+  activity String  @default("لیزرتگ")
+  branchId Int?
+  branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  name      String
+  phone     String
+  partySize Int // ۱ تا ۱۰
+  groupType String // BOY | GIRL | COUPLE | FAMILY | FATHER_SON | FATHER_DAUGHTER | MOTHER_CHILD | FRIENDS
+  ageRanges String[] // 10-14 | 15-18 | 19-30 | 30+
+  slots     String[] // روز و ساعت‌های دلخواه؛ مثل sat:17-20
+
+  acceptMixedAges   Boolean @default(true)
+  acceptMixedGender Boolean @default(true)
+  note              String?
+  source            String? // مثلاً instagram
+
+  // مدیریت
+  status     String  @default("NEW") // NEW | CONTACTED | GROUPED | CANCELLED
+  groupLabel String? // شماره/نام گروهی که این درخواست در آن قرار گرفته
+  adminNote  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, branchId])
+  @@index([phone])
 }

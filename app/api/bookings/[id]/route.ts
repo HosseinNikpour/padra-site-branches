@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 
 import { authorize } from "@/lib/auth";
 import { BookingError, changeBookingStatus } from "@/lib/booking";
+import { bookingScope } from "@/lib/branch-scope";
+import { prisma } from "@/lib/prisma";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -26,6 +28,13 @@ export async function PATCH(request: Request, { params }: Params) {
         { error: "اطلاعات نامعتبر است" },
         { status: 400 }
       );
+    }
+
+    // کاربر شعبه‌دار فقط رزروهای شعبه‌ی خودش را تغییر می‌دهد
+    const allowed = await prisma.booking.findFirst({ where: { id, ...bookingScope(auth.user.branchId) }, select: { id: true } });
+
+    if (!allowed) {
+      return NextResponse.json({ error: "این رزرو متعلق به شعبه‌ی شما نیست" }, { status: 403 });
     }
 
     const booking = await changeBookingStatus(

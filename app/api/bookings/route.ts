@@ -9,7 +9,8 @@ import {
   parseTargetType,
   recordStatus,
 } from "@/lib/booking";
-import { birthdayTitle } from "@/lib/booking-view";
+import { bookingScope } from "@/lib/branch-scope";
+import { birthdayDetails, birthdayTitle, bookingKind } from "@/lib/booking-view";
 import { getBookingIdentity } from "@/lib/booking-identity";
 import { checkOtpToken, consumeOtp } from "@/lib/otp";
 import { confirmFreeBooking, getSiteUrl, startPayment } from "@/lib/payment";
@@ -195,6 +196,8 @@ export async function GET(request: Request) {
         ...(status && ["PENDING", "CONFIRMED", "CANCELLED"].includes(status)
           ? { status }
           : {}),
+        // کاربر شعبه‌دار فقط رزروهای شعبه‌ی خودش را می‌بیند
+        ...bookingScope(auth.user.branchId),
       },
       include: {
         game: { select: { id: true, name: true } },
@@ -208,7 +211,8 @@ export async function GET(request: Request) {
     return NextResponse.json(
       bookings.map((booking) => ({
         id: booking.id,
-        kind: booking.gameId ? "game" : booking.eventId ? "event" : "birthday",
+        kind: bookingKind(booking),
+        details: booking.gameId || booking.eventId ? null : birthdayDetails(booking.birthdayData),
         title:
           booking.game?.name ??
           booking.event?.title ??

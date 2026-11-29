@@ -1,8 +1,8 @@
 import type { Prisma } from "@prisma/client";
 
 import { dbDate, isValidDate, nowInTehran, timeToMinutes } from "@/lib/availability";
-import { BookingError, HOLD_MINUTES, holdingFilter, recordStatus } from "@/lib/booking";
-import { CHILD_AGE_LIMIT, countsFor, lineAmount, modeOf, type PricingMode } from "@/lib/birthday-pricing";
+import { BookingError, HOLD_MINUTES, generateTrackingCode, holdingFilter, recordStatus } from "@/lib/booking";
+import { CHILD_AGE_LIMIT, countsFor, lineAmount, modeOf, type Counts, type PricingMode } from "@/lib/birthday-pricing";
 import { prisma } from "@/lib/prisma";
 
 /** سانس‌های تولد: ۲ ساعته، از ۱۱ صبح تا ۱۱ شب */
@@ -88,11 +88,13 @@ export type BirthdayBookingInput = {
   customerName: string;
   customerPhone: string;
   userId: number | null;
+  /** ثبت حضوری توسط پرسنل: بدون پرداخت و بلافاصله قطعی */
+  staff?: { id: number; name: string; note: string | null };
 };
 
-/** مبلغ هر بخش؛ سرور همیشه خودش حساب می‌کند و عدد مرورگر را قبول نمی‌کند. */
-export function birthdayAmounts(input: Pick<BirthdayBookingInput, "age" | "guests" | "children" | "companions" | "game" | "content" | "cake" | "extras">) {
-  const counts = countsFor(input.age, input.guests ?? 0, input.children ?? 0, input.companions ?? 0);
+type AmountInput = Pick<BirthdayBookingInput, "game" | "content" | "cake" | "extras">;
+
+function computeAmounts(counts: Counts, input: AmountInput) {
   const game = lineAmount(input.game.price, modeOf("GAME"), counts);
   const content = input.content ? lineAmount(input.content.price, modeOf("CONTENT"), counts) : 0;
   const cake = input.cake ? lineAmount(input.cake.price, modeOf("CAKE"), counts) : 0;
@@ -107,6 +109,16 @@ export function birthdayAmounts(input: Pick<BirthdayBookingInput, "age" | "guest
   return { counts, game, content, cake, extras, total };
 }
 
+/** مبلغ هر بخش؛ سرور همیشه خودش حساب می‌کند و عدد مرورگر را قبول نمی‌کند. */
+export function birthdayAmounts(input: Pick<BirthdayBookingInput, "age" | "guests" | "children" | "companions" | "game" | "content" | "cake" | "extras">) {
+  return computeAmounts(countsFor(input.age, input.guests ?? 0, input.children ?? 0, input.companions ?? 0), input);
+}
+
+/** اردو: همه‌ی نفرات «کودک/مهمان» حساب می‌شوند و همراه و کیک ندارد */
+export function campAmounts(people: number, input: Pick<AmountInput, "game" | "content" | "extras">) {
+  return computeAmounts({ children: people, companions: 0, all: people }, { ...input, cake: null });
+}
+
 export async function createBirthdayBooking(input: BirthdayBookingInput) {
   const slot = BIRTHDAY_SLOTS.find((s) => s.startTime === input.startTime);
   if (!slot) throw new BookingError(400, "ساعت انتخاب‌شده معتبر نیست");
@@ -116,7 +128,7 @@ export async function createBirthdayBooking(input: BirthdayBookingInput) {
   if (input.date === today.date && timeToMinutes(slot.startTime) <= today.minutes) {
     throw new BookingError(400, "زمان این سانس گذشته است");
   }
-  const last = new Date(dbDate(today.date).getTime() + BIRTHDAY_WINDOW_DAYS * 86_400_000);
+  const last = new Date(dbDate(today.date).getTime() + (input.staff ? 365 : BIRTHDAY_WINDOW_DAYS) * 86_400_000);
   if (dbDate(input.date) > last) throw new BookingError(400, `رزرو تولد فقط تا ${BIRTHDAY_WINDOW_DAYS} روز آینده امکان‌پذیر است`);
 
   const amounts = birthdayAmounts(input);
@@ -149,8 +161,22 @@ export async function createBirthdayBooking(input: BirthdayBookingInput) {
           customerPhone: input.customerPhone,
           quantity,
           amount: amounts.total,
-          status: "PENDING",
-          expiresAt: new Date(now.getTime() + HOLD_MINUTES * 60_000),
+          ...(input.staff
+            ? {
+                // پرداخت آنلاین ندارد: بلافاصله قطعی می‌شود
+                status: "CONFIRMED",
+                expiresAt: null,
+                trackingCode: generateTrackingCode(),
+                source: "STAFF",
+                note: input.staff.note,
+                createdById: input.staff.id,
+                createdByName: input.staff.name,
+                smsSentAt: now,
+              }
+            : {
+                status: "PENDING",
+                expiresAt: new Date(now.getTime() + HOLD_MINUTES * 60_000),
+              }),
           birthdayData: {
             branchName: input.branch.name,
             childName: input.childName,
@@ -174,10 +200,98 @@ export async function createBirthdayBooking(input: BirthdayBookingInput) {
         },
       });
 
-      await recordStatus(tx, created.id, null, "PENDING", input.userId ? "CUSTOMER" : "SYSTEM", { actorId: input.userId });
+      await recordStatus(
+        tx,
+        created.id,
+        null,
+        input.staff ? "CONFIRMED" : "PENDING",
+        input.staff ? "ADMIN" : input.userId ? "CUSTOMER" : "SYSTEM",
+        input.staff
+          ? { actorId: input.staff.id, note: input.staff.note ? `ثبت حضوری: ${input.staff.note}` : "ثبت حضوری" }
+          : { actorId: input.userId }
+      );
 
       return created;
     },
     { timeout: 10_000 }
   );
+}
+
+
+/* ---------- اردو (ثبت توسط پرسنل) ---------- */
+
+export type CampBookingInput = {
+  branch: { id: number; name: string };
+  date: string;
+  startTime: string;
+  endTime: string;
+  people: number;
+  coordinator: string;
+  phone: string;
+  game: Priced & { items: string | null; durationMinutes: number | null };
+  content: Priced | null;
+  extras: (Priced & { pricingMode: string })[];
+  note: string | null;
+  staff: { id: number; name: string };
+};
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** اردو: تاریخ و ساعت آزاد، بدون ظرفیت سالن؛ با پکیج تولد، تولید محتوا و خدمات اضافه. */
+export async function createCampBooking(input: CampBookingInput) {
+  if (!isValidDate(input.date) || input.date < nowInTehran().date) throw new BookingError(400, "تاریخ معتبر نیست");
+  if (!HHMM.test(input.startTime) || !HHMM.test(input.endTime) || timeToMinutes(input.endTime) < timeToMinutes(input.startTime)) {
+    throw new BookingError(400, "ساعت معتبر نیست");
+  }
+  if (!Number.isInteger(input.people) || input.people < 1 || input.people > 1000) throw new BookingError(400, "تعداد نفرات معتبر نیست");
+  if (input.extras.some((e) => modeOf("EXTRA", e.pricingMode) === "PER_COMPANION")) {
+    throw new BookingError(400, "خدماتِ ویژه‌ی همراهان برای اردو قابل انتخاب نیست");
+  }
+
+  const amounts = campAmounts(input.people, input);
+  const now = new Date();
+
+  return prisma.$transaction(async (tx) => {
+    const created = await tx.booking.create({
+      data: {
+        branchId: input.branch.id,
+        date: dbDate(input.date),
+        startTime: input.startTime,
+        endTime: input.endTime,
+        customerName: input.coordinator,
+        customerPhone: input.phone,
+        quantity: input.people,
+        amount: amounts.total,
+        status: "CONFIRMED",
+        expiresAt: null,
+        trackingCode: generateTrackingCode(),
+        source: "STAFF",
+        note: input.note,
+        createdById: input.staff.id,
+        createdByName: input.staff.name,
+        smsSentAt: now,
+        birthdayData: {
+          type: "CAMP",
+          branchName: input.branch.name,
+          coordinator: input.coordinator,
+          people: input.people,
+          packageName: input.game.name,
+          packageItems: input.game.items,
+          packageDuration: input.game.durationMinutes,
+          packageUnitPrice: input.game.price,
+          packageAmount: amounts.game,
+          contentName: input.content?.name ?? null,
+          contentAmount: amounts.content,
+          extras: amounts.extras.map((e) => ({ name: e.name, amount: e.amount })),
+        },
+      },
+    });
+
+    await recordStatus(tx, created.id, null, "CONFIRMED", "ADMIN", {
+      actorId: input.staff.id,
+      note: input.note ? `ثبت اردو: ${input.note}` : "ثبت اردو",
+    });
+
+    return created;
+  });
 }

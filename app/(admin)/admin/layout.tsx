@@ -99,6 +99,14 @@ export default async function AdminLayout({
             </Link>
           )}
 
+          {/* Join requests */}
+          {can("bookings.view") && (
+            <Link href="/admin/join-requests" className="admin-nav-item">
+              <NavIcon name="bookings" />
+              درخواست‌های همگروهی
+            </Link>
+          )}
+
           {/* Schedules */}
           {can("schedules.view") && (
             <Link

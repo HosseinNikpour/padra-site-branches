@@ -46,7 +46,7 @@ export default async function BranchPage({ params }: Props) {
   if (branch.slug === "lotus") {
     return (
       <>
-        <SiteHeader theme="lotus" anchors={ANCHORS} />
+        <SiteHeader theme="lotus" />
         <LotusView branch={info} />
         <SiteFooter theme="lotus" />
       </>

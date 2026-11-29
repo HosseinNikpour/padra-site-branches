@@ -1,0 +1,34 @@
+/* نمای روزانه و ماهانه‌ی رزروها */
+.bv-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.bv-tab{border:1.5px solid #d3dbe2;background:#fff;color:#33404c;border-radius:12px;padding:8px 20px;font:inherit;font-weight:700;cursor:pointer}
+.bv-tab.on{background:#1769ff;border-color:#1769ff;color:#fff}
+
+.bv-chips{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.bv-chip{border-radius:12px;padding:6px 14px;font-size:13px;font-weight:700}
+.bv-section{margin:0 0 20px}.bv-section h3{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:8px}
+.bv-section h3 i{width:12px;height:12px;border-radius:4px;display:inline-block}
+.bv-names{display:block;color:#7b8da3;font-size:12px;margin-top:2px}
+.bv-total td{font-weight:800;background:#f4f7fa}
+
+/* رنگ هر نوع رزرو */
+.k-game{--bg:#dbeafe;--fg:#1e3a8a;--bd:#93c5fd}
+.k-event{--bg:#dcfce7;--fg:#14532d;--bd:#86efac}
+.k-birthday{--bg:#fce7f3;--fg:#9d174d;--bd:#f9a8d4}
+.k-camp{--bg:#fef9c3;--fg:#854d0e;--bd:#fde047}
+.bv-chip.k-game,.bv-chip.k-event,.bv-chip.k-birthday,.bv-chip.k-camp{background:var(--bg);color:var(--fg);border:1px solid var(--bd)}
+.bv-section h3 i{background:var(--bd)}
+
+/* جدول ماهانه */
+.bm-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.bm-head h3{margin:0;font-size:20px;flex:1;text-align:center}
+.bm-legend{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.bm-scroll{overflow-x:auto}
+.bm-grid{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr));gap:6px;min-width:840px}
+.bm-dow{text-align:center;font-weight:800;color:#51606c;padding:6px 0}
+.bm-cell{min-height:110px;border:1px solid #dde3e8;border-radius:10px;background:#fff;padding:6px;display:flex;flex-direction:column;gap:3px;cursor:pointer;text-align:start;font:inherit}
+.bm-cell:hover{border-color:#1769ff}
+.bm-cell.empty{background:transparent;border:0;cursor:default;min-height:0}
+.bm-cell.today{border:2px solid #1769ff}
+.bm-day{font-weight:800;color:#33404c;font-size:13px}
+.bm-line{border-radius:6px;padding:0 6px;font-size:12px;font-weight:700;line-height:1.7;background:var(--bg);color:var(--fg);border:1px solid var(--bd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bm-line b{font-weight:800}

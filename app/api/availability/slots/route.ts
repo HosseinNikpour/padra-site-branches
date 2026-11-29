@@ -3,8 +3,8 @@ import { NextResponse } from "next/server";
 import {
   BOOKING_WINDOW_DAYS,
   addDays,
+  businessNow,
   isValidDate,
-  nowInTehran,
 } from "@/lib/availability";
 import { getSlots, loadTarget, parseTargetType } from "@/lib/booking";
 
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const today = nowInTehran().date;
+    const today = businessNow().date;
 
     if (date < today || date > addDays(today, BOOKING_WINDOW_DAYS)) {
       return NextResponse.json({ date, slots: [] });

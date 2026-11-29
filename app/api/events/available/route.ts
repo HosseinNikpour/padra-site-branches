@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { addDays, BOOKING_WINDOW_DAYS, generateSlots, nowInTehran, timeToMinutes, weekdayOf } from "@/lib/availability";
+import { addDays, BOOKING_WINDOW_DAYS, bizMinutes, businessNow, generateSlots, weekdayOf } from "@/lib/availability";
 import { loadRules, loadTarget } from "@/lib/booking";
 import { prisma } from "@/lib/prisma";
 
@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   try {
     const branchSlug = new URL(request.url).searchParams.get("branch");
     const now = new Date();
-    const today = nowInTehran(now);
+    const today = businessNow(now);
     const lastDate = addDays(today.date, BOOKING_WINDOW_DAYS);
     const events = await prisma.event.findMany({
       where: { isActive: true, ...(branchSlug ? { branch: { slug: branchSlug } } : {}) },
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
           const minPlayers = rule.minPlayers ?? target.minPlayers;
           const price = rule.price ?? target.price;
           for (const slot of generateSlots([rule], duration, gap)) {
-            if (date === today.date && timeToMinutes(slot.startTime) <= today.minutes) continue;
+            if (date === today.date && bizMinutes(slot.startTime) <= today.minutes) continue;
             const booked = bookedByKey.get(`${date}|${slot.startTime}`) ?? 0;
             const remaining = Math.max(0, capacity - booked);
             if (remaining < Math.max(1, minPlayers)) continue;
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
       for (const occurrence of occurrences) {
         const date = occurrence.eventDate.toISOString().slice(0, 10);
         if (date < today.date || date > lastDate) continue;
-        if (date === today.date && timeToMinutes(occurrence.startTime) <= today.minutes) continue;
+        if (date === today.date && bizMinutes(occurrence.startTime) <= today.minutes) continue;
         const capacity = occurrence.capacity ?? target.maxPlayers;
         const booked = bookedByKey.get(`${date}|${occurrence.startTime}`) ?? 0;
         const remaining = Math.max(0, capacity - booked);

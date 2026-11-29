@@ -10,14 +10,18 @@ import {
 } from "@/components/admin/crud/CrudPage";
 import JalaliDateSelect from "@/components/staff/JalaliDateSelect";
 import "@/components/staff/staff.css";
-import { nowInTehran } from "@/lib/availability";
+import { businessNow } from "@/lib/availability";
 import { matchesQuery } from "@/lib/search";
 
+import DailyView from "./DailyView";
+import MonthView from "./MonthView";
 import StaffBookingForm from "./StaffBookingForm";
+import "./bookings-views.css";
 
 type Booking = {
   id: number;
-  kind: "game" | "event" | "birthday";
+  kind: "game" | "event" | "birthday" | "camp";
+  details?: string | null;
   title: string;
   date: string;
   startTime: string;
@@ -34,6 +38,13 @@ type Booking = {
   source: "ONLINE" | "STAFF";
   note: string | null;
   createdByName: string | null;
+};
+
+const KIND_LABEL: Record<Booking["kind"], string> = {
+  game: "بازی",
+  event: "ایونت",
+  birthday: "تولد",
+  camp: "اردو",
 };
 
 const STATUS_LABEL: Record<Booking["status"], string> = {
@@ -56,7 +67,8 @@ function formatDate(date: string) {
 function searchText(booking: Booking) {
   return [
     booking.title,
-    booking.kind === "game" ? "بازی" : booking.kind === "birthday" ? "تولد" : "ایونت",
+    KIND_LABEL[booking.kind],
+    booking.details ?? "",
     booking.date,
     formatDate(booking.date),
     booking.startTime,
@@ -75,10 +87,12 @@ function searchText(booking: Booking) {
 
 export default function AdminBookingsPage() {
     const { confirm: confirmDialog, toast } = useFeedback();
-  const [date, setDate] = useState(() => nowInTehran().date);
+  const [date, setDate] = useState(() => businessNow().date);
   // پیش‌فرض: رزروهای پرداخت‌شده‌ی امروز
   const [status, setStatus] = useState("CONFIRMED");
   const [query, setQuery] = useState("");
+  const [kindFilter, setKindFilter] = useState("");
+  const [view, setView] = useState<"list" | "day" | "month">("list");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -146,8 +160,8 @@ export default function AdminBookingsPage() {
 
   // جست‌وجوی سمت کلاینت روی همه‌ی ستون‌های جدول
   const visible = useMemo(
-    () => bookings.filter((booking) => matchesQuery(searchText(booking), query)),
-    [bookings, query]
+    () => bookings.filter((booking) => (!kindFilter || booking.kind === kindFilter) && matchesQuery(searchText(booking), query)),
+    [bookings, query, kindFilter]
   );
 
   const activePeople = visible
@@ -164,6 +178,24 @@ export default function AdminBookingsPage() {
     >
       <StaffBookingForm onCreated={load} />
 
+      <div className="bv-tabs" role="tablist">
+        <button type="button" className={`bv-tab ${view === "list" ? "on" : ""}`} onClick={() => setView("list")}>فهرست رزروها</button>
+        <button type="button" className={`bv-tab ${view === "day" ? "on" : ""}`} onClick={() => setView("day")}>نمای روزانه (تجمیعی)</button>
+        <button type="button" className={`bv-tab ${view === "month" ? "on" : ""}`} onClick={() => setView("month")}>جدول ماهانه</button>
+      </div>
+
+      {view === "month" && (
+        <CrudCard title="جدول ماهانه" description="خلاصه‌ی رزروهای هر روز؛ با کلیک روی هر روز، نمای تجمیعی همان روز باز می‌شود.">
+          <MonthView
+            onPickDay={(d) => {
+              setDate(d);
+              setView("day");
+            }}
+          />
+        </CrudCard>
+      )}
+
+      {view !== "month" && (
       <CrudCard
         title="فهرست رزروها"
         description={
@@ -175,12 +207,22 @@ export default function AdminBookingsPage() {
         <div className="crud-form-grid">
           <CrudField label="تاریخ (شمسی)">
             <JalaliDateSelect
-              value={date || nowInTehran().date}
+              value={date || businessNow().date}
               onChange={setDate}
               yearsBefore={2}
               yearsAfter={1}
             />
             {!date && <small>فیلتر تاریخ خاموش است (همه‌ی تاریخ‌ها)؛ با انتخاب تاریخ فعال می‌شود.</small>}
+          </CrudField>
+
+          <CrudField label="نوع">
+            <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
+              <option value="">همه (بازی، ایونت، تولد، اردو)</option>
+              <option value="game">بازی</option>
+              <option value="event">ایونت</option>
+              <option value="birthday">تولد</option>
+              <option value="camp">اردو</option>
+            </select>
           </CrudField>
 
           <CrudField label="وضعیت">
@@ -197,7 +239,7 @@ export default function AdminBookingsPage() {
           <button
             type="button"
             className="crud-button crud-button--secondary"
-            onClick={() => setDate(nowInTehran().date)}
+            onClick={() => setDate(businessNow().date)}
           >
             امروز
           </button>
@@ -228,7 +270,11 @@ export default function AdminBookingsPage() {
           </CrudField>
         </div>
 
-        {loading ? (
+        {view === "day" && !date && <div className="crud-empty">برای نمای روزانه، یک تاریخ را انتخاب کنید.</div>}
+
+        {view === "day" && !loading ? (
+          <DailyView bookings={visible} />
+        ) : loading ? (
           <div className="crud-empty">در حال دریافت...</div>
         ) : visible.length === 0 ? (
           <div className="crud-empty">{bookings.length ? "موردی با این جست‌وجو پیدا نشد." : "رزروی پیدا نشد."}</div>
@@ -237,7 +283,7 @@ export default function AdminBookingsPage() {
             <table className="crud-table">
               <thead>
                 <tr>
-                  <th>بازی / ایونت</th>
+                  <th>بازی / ایونت / تولد / اردو</th>
                   <th>تاریخ</th>
                   <th>ساعت</th>
                   <th>مشتری</th>
@@ -255,12 +301,15 @@ export default function AdminBookingsPage() {
                     <td>
                       <strong>{booking.title}</strong>{" "}
                       <span className="crud-tag">
-                        {booking.kind === "game" ? "بازی" : booking.kind === "birthday" ? "تولد" : "ایونت"}
+                        {KIND_LABEL[booking.kind]}
                       </span>
+                      {booking.details && (
+                        <small style={{ display: "block", color: "#7b8da3" }}>{booking.details}</small>
+                      )}
                     </td>
                     <td>{formatDate(booking.date)}</td>
                     <td dir="ltr">
-                      {booking.startTime} – {booking.endTime}
+                      {booking.startTime === booking.endTime ? booking.startTime : `${booking.startTime} – ${booking.endTime}`}
                     </td>
                     <td>
                       {booking.customerName}{" "}
@@ -333,6 +382,7 @@ export default function AdminBookingsPage() {
           </div>
         )}
       </CrudCard>
+      )}
     </CrudPage>
   );
 }

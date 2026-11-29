@@ -42,6 +42,7 @@ export async function GET() {
             role: row.role.name,
             supervisor: row.supervisor?.name ?? null,
             deviceCode: row.deviceCode,
+            branchId: auth.user.branchId ?? null,
           }
         : null,
     },

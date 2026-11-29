@@ -4,7 +4,7 @@ import { BOOKING_STATUS_LABEL, fa, formatPersianDate } from "@/lib/format";
 
 export type CustomerBooking = {
   id: number;
-  kind: "game" | "event" | "birthday";
+  kind: "game" | "event" | "birthday" | "camp";
   title: string;
   date: string;
   startTime: string;
@@ -31,7 +31,7 @@ export default function BookingCard({
       <header>
         <div>
           <strong>{booking.title}</strong>
-          <small>{booking.kind === "game" ? "بازی" : booking.kind === "birthday" ? "تولد" : "ایونت"}</small>
+          <small>{booking.kind === "game" ? "بازی" : booking.kind === "birthday" ? "تولد" : booking.kind === "camp" ? "اردو" : "ایونت"}</small>
         </div>
 
         <span className={`acc-badge acc-badge--${booking.status.toLowerCase()}`}>
