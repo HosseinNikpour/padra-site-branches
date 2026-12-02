@@ -108,13 +108,17 @@ export async function POST(request: Request) {
       quantity,
       customerName,
       customerPhone,
+      discountCode: body.discountCode ? String(body.discountCode) : null,
+      discountPercent: body.discountPercent === undefined || body.discountPercent === null || body.discountPercent === "" ? null : Number(body.discountPercent),
+      paidAmount: body.paidAmount === undefined || body.paidAmount === null || body.paidAmount === "" ? null : Number(body.paidAmount),
+      allowOverbook: body.allowOverbook === true,
       staff: { id: auth.user.id, name: auth.user.name, note: note || null },
     });
 
     return NextResponse.json({ id: booking.id, trackingCode: booking.trackingCode }, { status: 201 });
   } catch (error) {
     if (error instanceof BookingError) {
-      return NextResponse.json({ error: error.message }, { status: error.status });
+      return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
 
     console.error("STAFF BOOKING ERROR:", error);

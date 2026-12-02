@@ -59,6 +59,7 @@ export async function GET() {
         type: "game" as const,
         id: game.id,
         branchId: game.branchId,
+        allowDiscount: game.allowDiscount,
         name: game.name,
         isActive: game.isActive,
         settings: {
@@ -75,6 +76,7 @@ export async function GET() {
         type: "event" as const,
         id: event.id,
         branchId: event.branchId,
+        allowDiscount: event.allowDiscount,
         name: event.title,
         isActive: event.isActive,
         settings: {

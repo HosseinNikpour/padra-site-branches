@@ -36,6 +36,7 @@ model Branch {
   birthdayPackages BirthdayPackage[]
   joinRequests     JoinRequest[]
   users            User[]
+  discountCodes    DiscountCode[]
 }
 
 // =========================
@@ -99,6 +100,9 @@ model Event {
   rules       AvailabilityRule[]
   bookings    Booking[]
 
+  // آیا مشتری روی رزروهای این مورد می‌تواند کد تخفیف اعمال کند؟
+  allowDiscount Boolean @default(true)
+
   branchId Int?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
@@ -157,6 +161,9 @@ model Game {
   schedules GameSchedule[] // قدیمی؛ دیگر استفاده نمی‌شود
   rules     AvailabilityRule[]
   bookings  Booking[]
+
+  // آیا مشتری روی رزروهای این مورد می‌تواند کد تخفیف اعمال کند؟
+  allowDiscount Boolean @default(true)
 
   branchId Int?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
@@ -272,6 +279,17 @@ model Booking {
   birthdayPackageId Int?
   birthdayPackage   BirthdayPackage? @relation(fields: [birthdayPackageId], references: [id], onDelete: SetNull)
   birthdayData      Json?
+
+  // کد تخفیف اعمال‌شده؛ amount مبلغِ نهایی (بعد از تخفیف) است
+  discountCodeId Int?
+  discountCodeRef DiscountCode? @relation(fields: [discountCodeId], references: [id], onDelete: SetNull)
+  discountCode   String?
+  discountAmount Int @default(0)
+  // درصد تخفیفِ دستی (ثبت حضوری/ویرایش)
+  discountPercent Int @default(0)
+
+  // مبلغ پرداخت‌شده؛ «کل» همان amount و «باقی‌مانده» = amount − paidAmount است (ذخیره نمی‌شود، محاسبه می‌شود)
+  paidAmount Int @default(0)
 
   payments Payment[]
   history  BookingStatusHistory[]
@@ -721,4 +739,41 @@ model JoinRequest {
 
   @@index([status, branchId])
   @@index([phone])
+}
+
+
+// =========================
+// Discount codes (کدهای تخفیف)
+// =========================
+
+model DiscountCode {
+  id Int @id @default(autoincrement())
+
+  code  String  @unique // همیشه بزرگ و بدون فاصله
+  title String? // توضیح داخلی
+
+  type        String @default("PERCENT") // PERCENT = درصد | FIXED = مبلغ ثابت (تومان)
+  value       Int
+  maxDiscount Int? // سقف تخفیف برای کد درصدی
+  minAmount   Int? // حداقل مبلغ رزرو
+
+  maxUses   Int? // سقف کل دفعات استفاده؛ خالی = نامحدود
+  startsAt  DateTime?
+  expiresAt DateTime?
+
+  kinds    String[] // game | event | birthday | camp
+  branchId Int? // خالی = همه‌ی شعبه‌ها
+  branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  isActive Boolean @default(true)
+
+  createdById   Int?
+  createdByName String?
+
+  bookings Booking[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive])
 }

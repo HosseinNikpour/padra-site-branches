@@ -1,8 +1,9 @@
 import type { Prisma } from "@prisma/client";
 
 import { dbDate, isValidDate, nowInTehran, timeToMinutes } from "@/lib/availability";
-import { BookingError, HOLD_MINUTES, generateTrackingCode, holdingFilter, recordStatus } from "@/lib/booking";
+import { BookingError, HOLD_MINUTES, generateTrackingCode, holdingFilter, recordStatus, resolvePaidAmount, resolvePercent } from "@/lib/booking";
 import { CHILD_AGE_LIMIT, countsFor, lineAmount, modeOf, type Counts, type PricingMode } from "@/lib/birthday-pricing";
+import { discountData, ensureUsesLeft, resolveDiscount } from "@/lib/discount";
 import { prisma } from "@/lib/prisma";
 
 /** سانس‌های تولد: ۲ ساعته، از ۱۱ صبح تا ۱۱ شب */
@@ -88,6 +89,9 @@ export type BirthdayBookingInput = {
   customerName: string;
   customerPhone: string;
   userId: number | null;
+  discountCode?: string | null;
+  discountPercent?: number | null;
+  paidAmount?: number | null;
   /** ثبت حضوری توسط پرسنل: بدون پرداخت و بلافاصله قطعی */
   staff?: { id: number; name: string; note: string | null };
 };
@@ -140,9 +144,18 @@ export async function createBirthdayBooking(input: BirthdayBookingInput) {
   const quantity = amounts.counts.all;
   const now = new Date();
 
+  const pct = input.staff ? resolvePercent(input.discountPercent) : 0;
+  const afterPercent = amounts.total - Math.floor((amounts.total * pct) / 100);
+  const applied = input.discountCode
+    ? await resolveDiscount(prisma, { code: input.discountCode, kind: "birthday", amount: afterPercent, branchId: input.branch.id })
+    : null;
+  const finalAmount = applied ? applied.final : afterPercent;
+
   return prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${birthdayLockKey(input.branch.id, input.date)})`;
+
+      if (applied) await ensureUsesLeft(tx, applied.row);
 
       const used = await countBirthdays(tx, input.branch.id, dbDate(input.date), slot.startTime);
       if (used >= Math.max(1, input.branch.birthdayRooms)) {
@@ -160,7 +173,10 @@ export async function createBirthdayBooking(input: BirthdayBookingInput) {
           customerName: input.customerName,
           customerPhone: input.customerPhone,
           quantity,
-          amount: amounts.total,
+          amount: finalAmount,
+          ...discountData(applied),
+          discountAmount: amounts.total - finalAmount,
+          discountPercent: pct,
           ...(input.staff
             ? {
                 // پرداخت آنلاین ندارد: بلافاصله قطعی می‌شود
@@ -172,6 +188,7 @@ export async function createBirthdayBooking(input: BirthdayBookingInput) {
                 createdById: input.staff.id,
                 createdByName: input.staff.name,
                 smsSentAt: now,
+                paidAmount: resolvePaidAmount(input.paidAmount, finalAmount),
               }
             : {
                 status: "PENDING",
@@ -232,6 +249,9 @@ export type CampBookingInput = {
   content: Priced | null;
   extras: (Priced & { pricingMode: string })[];
   note: string | null;
+  discountCode?: string | null;
+  discountPercent?: number | null;
+  paidAmount?: number | null;
   staff: { id: number; name: string };
 };
 
@@ -251,7 +271,16 @@ export async function createCampBooking(input: CampBookingInput) {
   const amounts = campAmounts(input.people, input);
   const now = new Date();
 
+  const pct = true ? resolvePercent(input.discountPercent) : 0;
+  const afterPercent = amounts.total - Math.floor((amounts.total * pct) / 100);
+  const applied = input.discountCode
+    ? await resolveDiscount(prisma, { code: input.discountCode, kind: "camp", amount: afterPercent, branchId: input.branch.id })
+    : null;
+  const finalAmount = applied ? applied.final : afterPercent;
+
   return prisma.$transaction(async (tx) => {
+    if (applied) await ensureUsesLeft(tx, applied.row);
+
     const created = await tx.booking.create({
       data: {
         branchId: input.branch.id,
@@ -261,7 +290,10 @@ export async function createCampBooking(input: CampBookingInput) {
         customerName: input.coordinator,
         customerPhone: input.phone,
         quantity: input.people,
-        amount: amounts.total,
+        amount: finalAmount,
+        ...discountData(applied),
+          discountAmount: amounts.total - finalAmount,
+          discountPercent: pct,
         status: "CONFIRMED",
         expiresAt: null,
         trackingCode: generateTrackingCode(),
@@ -270,6 +302,7 @@ export async function createCampBooking(input: CampBookingInput) {
         createdById: input.staff.id,
         createdByName: input.staff.name,
         smsSentAt: now,
+        paidAmount: resolvePaidAmount(input.paidAmount, finalAmount),
         birthdayData: {
           type: "CAMP",
           branchName: input.branch.name,

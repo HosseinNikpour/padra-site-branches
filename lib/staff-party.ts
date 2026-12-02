@@ -34,6 +34,10 @@ export async function createStaffParty(
   const extras = extraIds.length ? await prisma.birthdayPackage.findMany({ where: { id: { in: extraIds }, kind: "EXTRA", ...inBranch } }) : [];
   if (extras.length !== extraIds.length) throw new BookingError(400, "یکی از خدمات اضافه معتبر نیست");
 
+  const discountCode = String(body.discountCode ?? "").trim() || null;
+  const discountPercent = body.discountPercent === undefined || body.discountPercent === null || body.discountPercent === "" ? null : Number(body.discountPercent);
+  const paidAmount = body.paidAmount === undefined || body.paidAmount === null || body.paidAmount === "" ? null : Number(body.paidAmount);
+
   const rawPhone = String(body.customerPhone ?? "").trim();
   const phone = rawPhone ? parsePhone(rawPhone) : "";
   if (phone === null) throw new BookingError(400, `${PHONE_ERROR} — یا خالی بگذارید`);
@@ -57,6 +61,9 @@ export async function createStaffParty(
       content,
       extras,
       note: note || null,
+      discountCode,
+      discountPercent,
+      paidAmount,
       staff,
     });
 
@@ -106,6 +113,9 @@ export async function createStaffParty(
     customerName: name,
     customerPhone: phone,
     userId: null,
+    discountCode,
+    discountPercent,
+    paidAmount,
     staff: { ...staff, note: note || null },
   });
 

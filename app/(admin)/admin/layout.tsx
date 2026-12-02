@@ -99,6 +99,14 @@ export default async function AdminLayout({
             </Link>
           )}
 
+          {/* Discount codes */}
+          {can("bookings.view") && (
+            <Link href="/admin/discount-codes" className="admin-nav-item">
+              <NavIcon name="bookings" />
+              کدهای تخفیف
+            </Link>
+          )}
+
           {/* Join requests */}
           {can("bookings.view") && (
             <Link href="/admin/join-requests" className="admin-nav-item">

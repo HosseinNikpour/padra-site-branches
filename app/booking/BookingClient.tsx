@@ -29,6 +29,7 @@ type Info = {
     maxPlayers: number;
     openWeekdays: number[];
     windowDays: number;
+    allowDiscount?: boolean;
 };
 
 type Slot = {
@@ -321,6 +322,48 @@ export default function BookingPage() {
 
     const totalAmount = info && selectedSlot ? selectedSlot.price * quantity : 0;
 
+    // کد تخفیف (فقط نمایش؛ مبلغ نهایی هنگام ثبت در سرور دوباره حساب می‌شود)
+    const [discountInput, setDiscountInput] = useState("");
+    const [discount, setDiscount] = useState<{ code: string; discount: number; final: number } | null>(null);
+    const [discountMsg, setDiscountMsg] = useState("");
+    const [discountBusy, setDiscountBusy] = useState(false);
+
+    async function checkDiscount(code: string, silent = false) {
+        if (!info) return;
+        if (!silent) {
+            setDiscountBusy(true);
+            setDiscountMsg("");
+        }
+
+        try {
+            const res = await fetch("/api/discounts/validate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ code, kind: info.type, amount: totalAmount, targetId: info.id }),
+            });
+            const d = await res.json().catch(() => ({}));
+
+            if (!res.ok) {
+                setDiscount(null);
+                setDiscountMsg(d.error || "کد تخفیف معتبر نیست");
+                return;
+            }
+
+            setDiscount({ code: d.code, discount: d.discount, final: d.final });
+            setDiscountMsg(silent ? "" : "کد تخفیف اعمال شد");
+        } catch {
+            if (!silent) setDiscountMsg("ارتباط با سرور برقرار نشد");
+        } finally {
+            if (!silent) setDiscountBusy(false);
+        }
+    }
+
+    // با عوض شدن نوبت یا تعداد نفرات، تخفیف دوباره محاسبه می‌شود
+    useEffect(() => {
+        if (discount) checkDiscount(discount.code, true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [totalAmount]);
+
     const phoneVerified = !!otpToken && otpPhone === customerPhone.trim();
 
     useEffect(() => {
@@ -432,6 +475,7 @@ export default function BookingPage() {
                     date: selectedDate,
                     startTime: selectedSlot.startTime,
                     quantity,
+                    ...(discount ? { discountCode: discount.code } : {}),
                     // موبایل همیشه فرستاده می‌شود: سرور موبایل حساب را در اولویت می‌گذارد و فقط وقتی حساب
                     // موبایل ندارد (مثلاً پرسنل) از فرم استفاده می‌کند. نام و کد پیامکی فقط برای مهمان است.
                     customerPhone: customerPhone.trim(),
@@ -958,6 +1002,45 @@ export default function BookingPage() {
 
                                         <strong>{fa(totalAmount)} تومان</strong>
                                     </div>
+
+                                    {info.allowDiscount !== false && (
+                                        <div className="booking-discount" style={{ margin: "10px 0" }}>
+                                            {discount ? (
+                                                <div style={{ display: "flex", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
+                                                    <span>
+                                                        کد <b dir="ltr">{discount.code}</b> — تخفیف {fa(discount.discount)} تومان
+                                                    </span>
+                                                    <button type="button" onClick={() => { setDiscount(null); setDiscountInput(""); setDiscountMsg(""); }}>
+                                                        حذف کد
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <div style={{ display: "flex", gap: 8 }}>
+                                                    <input
+                                                        value={discountInput}
+                                                        onChange={(e) => setDiscountInput(e.target.value)}
+                                                        placeholder="کد تخفیف دارید؟"
+                                                        dir="ltr"
+                                                        style={{ flex: 1, minWidth: 0 }}
+                                                    />
+                                                    <button type="button" disabled={discountBusy || !discountInput.trim()} onClick={() => checkDiscount(discountInput)}>
+                                                        {discountBusy ? "..." : "اعمال"}
+                                                    </button>
+                                                </div>
+                                            )}
+                                            {discountMsg && <small style={{ display: "block", marginTop: 4 }}>{discountMsg}</small>}
+                                        </div>
+                                    )}
+
+                                    {discount && (
+                                        <div className="booking-summary-total">
+                                            <div>
+                                                <span>مبلغ قابل پرداخت</span>
+                                                <small>پس از اعمال تخفیف</small>
+                                            </div>
+                                            <strong>{fa(discount.final)} تومان</strong>
+                                        </div>
+                                    )}
 
                                         <p className="booking-hint">
                                             پس از انتخاب، به درگاه امن زرین‌پال منتقل می‌شوید. ظرفیت نوبت تا ۲۰ دقیقه برای شما نگه داشته می‌شود و پس از پرداخت موفق، کد رهگیری پیامک می‌شود.

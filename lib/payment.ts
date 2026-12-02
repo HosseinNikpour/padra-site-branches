@@ -170,6 +170,9 @@ async function markPaid(
       }
 
       if (result.count === 1) {
+        // پرداخت آنلاین موفق = کل مبلغ پرداخت شده است
+        await prisma.booking.update({ where: { id: bookingId }, data: { paidAmount: booking.amount } });
+
         await recordStatus(prisma, bookingId, "PENDING", "CONFIRMED", options.source ?? "PAYMENT", {
           note: refId ? `ref_id: ${refId}` : "رزرو رایگان",
         });

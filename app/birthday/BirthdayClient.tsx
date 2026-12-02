@@ -285,6 +285,46 @@ export default function BirthdayClient({ branch: branchInfo }: { branch: Branch 
   const cakeAmount = cake ? lineAmount(cake.price, "PER_PERSON", counts) : 0;
   const extrasAmount = chosenExtras.reduce((sum, p) => sum + lineAmount(p.price, modeOf("EXTRA", p.pricingMode), counts), 0);
   const total = gameAmount + contentAmount + cakeAmount + extrasAmount;
+  // کد تخفیف (پیش‌نمایش؛ مبلغ نهایی در سرور دوباره حساب می‌شود)
+  const [discountInput, setDiscountInput] = useState("");
+  const [discount, setDiscount] = useState<{ code: string; discount: number; final: number } | null>(null);
+  const [discountMsg, setDiscountMsg] = useState("");
+  const [discountBusy, setDiscountBusy] = useState(false);
+
+  async function checkDiscount(code: string, silent = false) {
+    if (!silent) {
+      setDiscountBusy(true);
+      setDiscountMsg("");
+    }
+
+    try {
+      const res = await fetch("/api/discounts/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, kind: "birthday", amount: total, branch }),
+      });
+      const d = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setDiscount(null);
+        setDiscountMsg(d.error || "کد تخفیف معتبر نیست");
+        return;
+      }
+
+      setDiscount({ code: d.code, discount: d.discount, final: d.final });
+      setDiscountMsg(silent ? "" : "کد تخفیف اعمال شد");
+    } catch {
+      if (!silent) setDiscountMsg("ارتباط با سرور برقرار نشد");
+    } finally {
+      if (!silent) setDiscountBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (discount) checkDiscount(discount.code, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total]);
+
   const phoneVerified = !!otpToken && otpPhone === customerPhone.trim();
 
   const maxDate = useMemo(() => new DateObject({ calendar: persian, locale: persian_fa }).add(90, "days"), []);
@@ -393,6 +433,7 @@ export default function BirthdayClient({ branch: branchInfo }: { branch: Branch 
           contentId: content?.id ?? null,
           cakeId: cake?.id ?? null,
           extraIds: chosenExtras.map((p) => p.id),
+          ...(discount ? { discountCode: discount.code } : {}),
           customerPhone: customerPhone.trim(),
           ...(customer ? {} : { customerName: customerName.trim(), otpToken }),
         }),
@@ -629,7 +670,23 @@ export default function BirthdayClient({ branch: branchInfo }: { branch: Branch 
             ))}
           </dl>
           {!ageValid || counts.all === 0 ? <p className="bd-muted">پس از وارد کردن سن و تعداد مهمان‌ها، مبلغ نهایی محاسبه می‌شود.</p> : null}
-          <div className="bd-total"><span>مبلغ قابل پرداخت</span><strong>{fa(total)} تومان</strong></div>
+          <div className="bd-discount">
+            {discount ? (
+              <div className="bd-discount-on">
+                <span>کد <b dir="ltr">{discount.code}</b> — تخفیف {fa(discount.discount)} تومان</span>
+                <button type="button" onClick={() => { setDiscount(null); setDiscountInput(""); setDiscountMsg(""); }}>حذف کد</button>
+              </div>
+            ) : (
+              <div className="bd-discount-row">
+                <input className="bd-input" dir="ltr" value={discountInput} onChange={(e) => setDiscountInput(e.target.value)} placeholder="کد تخفیف دارید؟" />
+                <button type="button" className="bd-btn bd-btn-line" disabled={discountBusy || !discountInput.trim() || total <= 0} onClick={() => checkDiscount(discountInput)}>
+                  {discountBusy ? "..." : "اعمال"}
+                </button>
+              </div>
+            )}
+            {discountMsg && <small className="bd-muted">{discountMsg}</small>}
+          </div>
+          <div className="bd-total"><span>مبلغ قابل پرداخت</span><strong>{fa(discount ? discount.final : total)} تومان</strong></div>
           <p className="bd-muted">پس از ثبت، به درگاه امن پرداخت منتقل می‌شوید. سانس تا ۲۰ دقیقه برای شما نگه داشته می‌شود و پس از پرداخت موفق، کد رهگیری پیامک می‌شود.</p>
           {error && <div className="bd-error" role="alert">{error}</div>}
           <button type="button" className="bd-pay" onClick={submit} disabled={submitting}>

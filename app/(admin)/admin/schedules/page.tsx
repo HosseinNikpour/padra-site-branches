@@ -8,7 +8,7 @@ import "./availability.css";
 
 type TargetType = "game" | "event";
 type Settings = { durationMinutes: number; gapMinutes: number; minPlayers: number; maxPlayers: number; capacity: number; price: number };
-type Item = { type: TargetType; id: number; name: string; isActive: boolean; branchId?: number | null; settings: Settings; rules: Rule[] };
+type Item = { type: TargetType; id: number; name: string; isActive: boolean; branchId?: number | null; allowDiscount?: boolean; settings: Settings; rules: Rule[] };
 type DayConfig = Settings & { ranges: TimeRange[] };
 type WeekConfig = Record<number, DayConfig>;
 const defaults: Settings = { durationMinutes: 20, gapMinutes: 10, minPlayers: 1, maxPlayers: 10, capacity: 10, price: 0 };
@@ -48,6 +48,7 @@ export default function AdminAvailabilityPage() {
   const [loadError, setLoadError] = useState("");
   const [branches, setBranches] = useState<{ id: number; name: string }[]>([]);
   const [branchFilter, setBranchFilter] = useState("");
+  const [allowDiscount, setAllowDiscount] = useState(true);
   const [tab, setTab] = useState<TargetType>("game");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [week, setWeek] = useState<WeekConfig | null>(null);
@@ -77,6 +78,7 @@ export default function AdminAvailabilityPage() {
 
   function select(item: Item) {
     setSelectedId(item.id);
+    setAllowDiscount(item.allowDiscount ?? true);
     setWeek(toWeek(item.rules, { ...defaults, ...item.settings }));
     setError(""); setSuccess("");
   }
@@ -120,13 +122,13 @@ export default function AdminAvailabilityPage() {
       const response = await fetch(`/api/availability/${selected.type}/${selected.id}`, {
         method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          settings: { durationMinutes: fallback.durationMinutes, gapMinutes: fallback.gapMinutes, minPlayers: fallback.minPlayers, maxPlayers: fallback.maxPlayers, price: fallback.price },
+          settings: { durationMinutes: fallback.durationMinutes, gapMinutes: fallback.gapMinutes, minPlayers: fallback.minPlayers, maxPlayers: fallback.maxPlayers, price: fallback.price, allowDiscount },
           rules,
         }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "خطا در ذخیره");
-      setItems((current) => current.map((item) => item.type === selected.type && item.id === selected.id ? { ...item, settings: { ...item.settings, ...fallback }, rules } : item));
+      setItems((current) => current.map((item) => item.type === selected.type && item.id === selected.id ? { ...item, allowDiscount, settings: { ...item.settings, ...fallback }, rules } : item));
       setSuccess("زمان‌بندی روزانه ذخیره شد و بلافاصله در رزروها اعمال می‌شود.");
     } catch (err) { setError(err instanceof Error ? err.message : "خطا در ذخیره"); }
     finally { setSaving(false); }
@@ -151,6 +153,10 @@ export default function AdminAvailabilityPage() {
         {loading ? <div className="crud-empty">در حال دریافت...</div> : visibleItems.length === 0 ? <div className="crud-empty">موردی وجود ندارد.</div> : <div className="av-list">{visibleItems.map((item) => <button type="button" key={`${item.type}-${item.id}`} className={`av-item ${selectedId === item.id ? "active" : ""} ${item.isActive ? "" : "inactive"}`} onClick={() => select(item)}><strong>{item.name}</strong><small>{fa(new Set(item.rules.map((r) => r.weekday)).size)} روز فعال</small></button>)}</div>}
       </CrudCard>
       {selected && week ? <CrudCard title={selected.name} description={!selected.isActive ? "این مورد غیرفعال است و در صفحه رزرو نمایش داده نمی‌شود." : undefined}>
+        <label className="crud-checkbox" style={{ display: "flex", gap: 8, alignItems: "center", margin: "0 0 14px" }}>
+          <input type="checkbox" style={{ width: 16, height: 16, minHeight: 0, padding: 0, flex: "none" }} checked={allowDiscount} onChange={(e) => setAllowDiscount(e.target.checked)} />
+          <span>مشتری می‌تواند کد تخفیف اعمال کند</span>
+        </label>
         <p className="av-hint">مدت، فاصله، حداقل و حداکثر نفرات، ظرفیت کل و قیمت را برای هر روز جداگانه وارد کن. اگر یک روز چند بازه دارد، تنظیمات همان روز برای همه بازه‌ها اعمال می‌شود.</p>
         <div className="av-section-title">برنامه هفتگی</div>
         {WEEKDAYS.map((day) => {

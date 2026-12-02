@@ -66,6 +66,9 @@ export async function PUT(request: Request, { params }: Params) {
       );
     }
 
+    // اجازه‌ی اعمال کد تخفیف توسط مشتری روی این بازی/ایونت
+    const allowDiscount = typeof settings.allowDiscount === "boolean" ? settings.allowDiscount : undefined;
+
     const price =
       settings.price === undefined ? undefined : intInRange(settings.price, 0, 1_000_000_000);
 
@@ -148,6 +151,7 @@ export async function PUT(request: Request, { params }: Params) {
               maxPlayers,
               // متن نمایشی مدت بازی با مقدار واقعی هماهنگ می‌ماند
               duration: `${durationMinutes} دقیقه`,
+              ...(allowDiscount !== undefined ? { allowDiscount } : {}),
             },
           })
         : prisma.event.update({
@@ -158,6 +162,7 @@ export async function PUT(request: Request, { params }: Params) {
               minPlayers,
               capacity: maxPlayers,
               ...(price !== undefined ? { price } : {}),
+              ...(allowDiscount !== undefined ? { allowDiscount } : {}),
             },
           }),
       prisma.availabilityRule.deleteMany({ where: owner }),

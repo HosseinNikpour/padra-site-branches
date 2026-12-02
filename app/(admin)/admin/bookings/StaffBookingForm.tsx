@@ -5,7 +5,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CrudCard, CrudField } from "@/components/admin/crud/CrudPage";
 import { useFeedback } from "@/components/ui/Feedback";
 import JalaliDateSelect from "@/components/staff/JalaliDateSelect";
+import PaymentFields from "./PaymentFields";
 import StaffPartyForm from "./StaffPartyForm";
+import { useDiscountPreview } from "./useDiscountPreview";
+import "./bookings-views.css";
 import "@/components/staff/staff.css";
 import { businessNow } from "@/lib/availability";
 
@@ -13,6 +16,8 @@ type Option = { id: number; name: string };
 type Slot = {
   startTime: string;
   endTime: string;
+  price: number;
+  maxPlayers: number;
   capacity: number;
   booked: number;
   remaining: number;
@@ -21,7 +26,7 @@ type Slot = {
 
 /** ثبت رزرو حضوری توسط پرسنل: بدون پرداخت، با توضیحات؛ ظرفیت نوبت بلافاصله کم می‌شود. */
 export default function StaffBookingForm({ onCreated }: { onCreated: () => void }) {
-  const { toast } = useFeedback();
+  const { toast, confirm } = useFeedback();
   const [open, setOpen] = useState(false);
   const [games, setGames] = useState<Option[]>([]);
   const [events, setEvents] = useState<Option[]>([]);
@@ -36,6 +41,9 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [note, setNote] = useState("");
+  const [discountCode, setDiscountCode] = useState("");
+  const [paidInput, setPaidInput] = useState<string | null>(null);
+  const [discountPercent, setDiscountPercent] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -75,8 +83,16 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
   const selected = slots.find((s) => s.startTime === startTime);
   const list = type === "event" ? events : games;
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  // مبلغ کل = تعداد نفرات × مبلغ نوبت (و بعد از اعمال کد تخفیف)
+  const baseTotal = selected ? selected.price * quantity : 0;
+  const pct = Math.min(100, Math.max(0, Math.trunc(Number(discountPercent)) || 0));
+  const afterPercent = baseTotal - Math.floor((baseTotal * pct) / 100);
+  const preview = useDiscountPreview({ code: discountCode, kind: type, amount: afterPercent, targetId: Number(targetId) || undefined });
+  const total = preview.final ?? afterPercent;
+  const discountSum = baseTotal - total;
+
+  async function submit(event?: FormEvent, allowOverbook = false) {
+    event?.preventDefault();
     setError("");
 
     if (!targetId || !startTime) return setError("بازی/ایونت و نوبت را انتخاب کنید");
@@ -87,16 +103,30 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
       const response = await fetch("/api/bookings/staff", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, id: Number(targetId), date, startTime, quantity, customerName, customerPhone, note }),
+        body: JSON.stringify({ type, id: Number(targetId), date, startTime, quantity, customerName, customerPhone, note, discountCode: discountCode.trim() || undefined, discountPercent: pct || undefined, paidAmount: paidInput === null ? undefined : Number(paidInput) || 0, allowOverbook: allowOverbook || undefined }),
       });
       const data = await response.json().catch(() => ({}));
 
-      if (!response.ok) throw new Error(data.error || "خطا در ثبت رزرو");
+      if (!response.ok) {
+        // پذیرش حضوری: بیشتر از ظرفیت هم ممکن است؛ فقط هشدار و تأیید می‌گیریم
+        if (data.code === "OVER_CAPACITY" && !allowOverbook) {
+          const ok = await confirm(`${data.error} آیا مطمئن هستید که رزرو ثبت شود؟`, { confirmLabel: "بله، ثبت شود" });
+
+          if (ok) await submit(undefined, true);
+
+          return;
+        }
+
+        throw new Error(data.error || "خطا در ثبت رزرو");
+      }
 
       toast("رزرو حضوری ثبت شد و از ظرفیت نوبت کم شد", "success");
       setCustomerName("");
       setCustomerPhone("");
       setNote("");
+      setDiscountCode("");
+      setDiscountPercent("");
+      setPaidInput(null);
       setQuantity(1);
       setStartTime("");
       onCreated();
@@ -146,7 +176,7 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
         <StaffPartyForm key={type} mode={type as "birthday" | "camp"} onCreated={onCreated} onClose={() => setOpen(false)} />
       ) : (
       <form onSubmit={submit}>
-        <div className="crud-form-grid">
+        <div className="crud-form-grid bf-3">
           <CrudField label={type === "game" ? "بازی" : "ایونت"}>
             <select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
               <option value="">انتخاب کنید</option>
@@ -166,7 +196,7 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
             <select value={startTime} onChange={(e) => setStartTime(e.target.value)} disabled={!slots.length}>
               <option value="">{slotsLoading ? "در حال دریافت..." : slots.length ? "انتخاب کنید" : "نوبتی وجود ندارد"}</option>
               {slots.map((slot) => (
-                <option key={slot.startTime} value={slot.startTime} disabled={slot.remaining <= 0}>
+                <option key={slot.startTime} value={slot.startTime}>
                   {slot.startTime} – {slot.endTime} ({slot.remaining.toLocaleString("fa-IR")} جای خالی از {slot.capacity.toLocaleString("fa-IR")})
                 </option>
               ))}
@@ -177,7 +207,6 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
             <input
               type="number"
               min={1}
-              max={selected ? Math.max(1, selected.remaining) : undefined}
               value={quantity}
               onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
               dir="ltr"
@@ -191,7 +220,24 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
           <CrudField label="موبایل (اختیاری)">
             <input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} inputMode="tel" dir="ltr" placeholder="09123456789" />
           </CrudField>
+
+          <CrudField label="درصد تخفیف (٪)">
+            <input type="number" min={0} max={100} value={discountPercent} onChange={(e) => setDiscountPercent(e.target.value)} dir="ltr" placeholder="مثلاً ۱۰" />
+          </CrudField>
+
+          <CrudField label="کد تخفیف (اختیاری)">
+            <input value={discountCode} onChange={(e) => setDiscountCode(e.target.value)} dir="ltr" placeholder="مثلاً PDR12345" />
+          </CrudField>
         </div>
+
+        <PaymentFields
+          total={total}
+          paidInput={paidInput}
+          onPaidChange={setPaidInput}
+          message={discountSum > 0 ? `تخفیف کل: ${discountSum.toLocaleString("fa-IR")} تومان${preview.message ? ` — ${preview.message}` : ""}` : preview.message}
+          unitPrice={selected ? selected.price : null}
+          quantity={quantity}
+        />
 
         <CrudField label="توضیحات (اختیاری)">
           <textarea
@@ -207,7 +253,13 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
           <p style={{ margin: "8px 0" }}>
             ظرفیت این نوبت: {selected.capacity.toLocaleString("fa-IR")} نفر · رزرو شده: {selected.booked.toLocaleString("fa-IR")} · جای خالی:{" "}
             <strong>{selected.remaining.toLocaleString("fa-IR")}</strong>
-            {quantity <= selected.remaining && <> · بعد از ثبت: <strong>{(selected.remaining - quantity).toLocaleString("fa-IR")}</strong></>}
+            {quantity <= selected.remaining ? (
+              <> · بعد از ثبت: <strong>{(selected.remaining - quantity).toLocaleString("fa-IR")}</strong></>
+            ) : (
+              <span style={{ color: "#b42318", fontWeight: 700 }}>
+                {" "}· {(quantity - Math.max(selected.remaining, 0)).toLocaleString("fa-IR")} نفر بیشتر از ظرفیت است؛ هنگام ثبت تأیید می‌گیریم
+              </span>
+            )}
           </p>
         )}
 

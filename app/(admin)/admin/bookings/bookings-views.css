@@ -32,3 +32,16 @@
 .bm-day{font-weight:800;color:#33404c;font-size:13px}
 .bm-line{border-radius:6px;padding:0 6px;font-size:12px;font-weight:700;line-height:1.7;background:var(--bg);color:var(--fg);border:1px solid var(--bd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bm-line b{font-weight:800}
+
+/* فرم‌های ثبت و ویرایش رزرو: سه ستونه */
+.crud-form-grid.bf-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:900px){.crud-form-grid.bf-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.crud-form-grid.bf-3{grid-template-columns:1fr}}
+.bf-hint{display:block;margin:-4px 0 10px;font-size:12px}
+.bf-warn{color:#b42318;font-weight:700}
+
+/* ردیف فیلترهای فهرست: تاریخ، امروز، همه‌ی تاریخ‌ها، نوع، وضعیت */
+.bf-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:12px}
+.bf-filters>*{flex:0 1 auto}
+.bf-filters select{min-width:180px}
+.bf-filters>button{height:44px;align-self:flex-end}

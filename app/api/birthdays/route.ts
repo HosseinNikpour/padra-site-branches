@@ -111,6 +111,7 @@ export async function POST(request: Request) {
       customerName,
       customerPhone,
       userId: customer?.id ?? null,
+      discountCode: body.discountCode ? String(body.discountCode) : null,
     });
 
     if (otpId) await consumeOtp(otpId);

@@ -6,6 +6,7 @@ import {
   businessNow,
   isValidDate,
 } from "@/lib/availability";
+import { authorize } from "@/lib/auth";
 import { getSlots, loadTarget, parseTargetType } from "@/lib/booking";
 
 /**
@@ -21,6 +22,13 @@ export async function GET(request: Request) {
     const type = parseTargetType(searchParams.get("type"));
     const id = Number(searchParams.get("id"));
     const date = searchParams.get("date");
+    // حالت مدیریت: برای ویرایش رزروهای قدیمی، محدودیت بازه‌ی رزرو و فعال بودن اعمال نمی‌شود
+    const admin = searchParams.get("admin") === "1";
+
+    if (admin) {
+      const auth = await authorize("bookings.view");
+      if (!auth.ok) return auth.response;
+    }
 
     if (!type || !Number.isInteger(id) || !isValidDate(date)) {
       return NextResponse.json(
@@ -31,7 +39,7 @@ export async function GET(request: Request) {
 
     const target = await loadTarget(type, id);
 
-    if (!target || !target.isActive) {
+    if (!target || (!target.isActive && !admin)) {
       return NextResponse.json(
         { error: "مورد درخواستی پیدا نشد" },
         { status: 404 }
@@ -40,7 +48,7 @@ export async function GET(request: Request) {
 
     const today = businessNow().date;
 
-    if (date < today || date > addDays(today, BOOKING_WINDOW_DAYS)) {
+    if (!admin && (date < today || date > addDays(today, BOOKING_WINDOW_DAYS))) {
       return NextResponse.json({ date, slots: [] });
     }
 

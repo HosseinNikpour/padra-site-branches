@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { CrudField } from "@/components/admin/crud/CrudPage";
+import PaymentFields from "./PaymentFields";
+import { useDiscountPreview } from "./useDiscountPreview";
 import JalaliDateSelect from "@/components/staff/JalaliDateSelect";
 import { useFeedback } from "@/components/ui/Feedback";
 import { businessNow } from "@/lib/availability";
@@ -51,6 +53,9 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [note, setNote] = useState("");
+  const [discountCode, setDiscountCode] = useState("");
+  const [paidInput, setPaidInput] = useState<string | null>(null);
+  const [discountPercent, setDiscountPercent] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -128,6 +133,12 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
     (cake ? lineAmount(cake.price, "PER_PERSON", counts) : 0) +
     chosenExtras.reduce((sum, p) => sum + lineAmount(p.price, modeOf("EXTRA", p.pricingMode), counts), 0);
 
+  const pct = Math.min(100, Math.max(0, Math.trunc(Number(discountPercent)) || 0));
+  const afterPercent = total - Math.floor((total * pct) / 100);
+  const preview = useDiscountPreview({ code: discountCode, kind: mode, amount: afterPercent, branch });
+  const payable = preview.final ?? afterPercent;
+  const discountSum = total - payable;
+
   function toggleExtra(id: number) {
     setExtraIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   }
@@ -149,6 +160,9 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
       customerName,
       customerPhone,
       note,
+      discountCode: discountCode.trim() || undefined,
+      discountPercent: pct || undefined,
+      paidAmount: paidInput === null ? undefined : Number(paidInput) || 0,
     };
 
     if (camp) {
@@ -186,6 +200,9 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
       setCustomerName("");
       setCustomerPhone("");
       setNote("");
+      setDiscountCode("");
+      setDiscountPercent("");
+      setPaidInput(null);
       setStartTime("");
       setExtraIds([]);
       onCreated();
@@ -220,7 +237,7 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
         </p>
       )}
 
-      <div className="crud-form-grid">
+      <div className="crud-form-grid bf-3">
         <CrudField label="تاریخ (شمسی)">
           <JalaliDateSelect value={date} onChange={setDate} yearsBefore={0} yearsAfter={1} />
         </CrudField>
@@ -321,13 +338,22 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
         </CrudField>
       )}
 
+      <CrudField label="درصد تخفیف (٪)">
+        <input type="number" min={0} max={100} value={discountPercent} onChange={(e) => setDiscountPercent(e.target.value)} dir="ltr" placeholder="مثلاً ۱۰" />
+      </CrudField>
+
+      <CrudField label="کد تخفیف (اختیاری)">
+        <input value={discountCode} onChange={(e) => setDiscountCode(e.target.value)} dir="ltr" placeholder="مثلاً PDR12345" />
+      </CrudField>
+
+      <PaymentFields total={payable} paidInput={paidInput} onPaidChange={setPaidInput} message={discountSum > 0 ? `تخفیف کل: ${discountSum.toLocaleString("fa-IR")} تومان${preview.message ? ` — ${preview.message}` : ""}` : preview.message} />
+
       <CrudField label="توضیحات (اختیاری)">
         <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} placeholder={camp ? "مثلاً: اردوی مدرسه، ناهار هماهنگ شده" : "مثلاً: پرداخت نقدی، درخواست دکور"} />
       </CrudField>
 
       <p style={{ margin: "8px 0" }}>
-        مبلغ محاسبه‌شده: <strong>{fa(total)} تومان</strong>
-        <small style={{ display: "block", color: "#7b8da3" }}>پرداخت آنلاین ندارد؛ رزرو بلافاصله قطعی می‌شود.</small>
+        <small style={{ display: "block", color: "#7b8da3" }}>پرداخت آنلاین ندارد؛ رزرو بلافاصله قطعی می‌شود. اگر کد تخفیف وارد کنید، مبلغ نهایی در سرور محاسبه می‌شود.</small>
       </p>
 
       {error && (

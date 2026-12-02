@@ -114,6 +114,7 @@ export async function POST(request: Request) {
       customerName,
       customerPhone,
       userId: customer?.id ?? null,
+      discountCode: body.discountCode ? String(body.discountCode) : null,
     });
 
     if (otpId) await consumeOtp(otpId);
@@ -202,7 +203,7 @@ export async function GET(request: Request) {
       include: {
         game: { select: { id: true, name: true } },
         event: { select: { id: true, title: true } },
-        branch: { select: { name: true } },
+        branch: { select: { name: true, slug: true } },
       },
       orderBy: [{ date: "desc" }, { startTime: "asc" }, { id: "desc" }],
       take: 500,
@@ -212,6 +213,10 @@ export async function GET(request: Request) {
       bookings.map((booking) => ({
         id: booking.id,
         kind: bookingKind(booking),
+        gameId: booking.gameId,
+        eventId: booking.eventId,
+        branchSlug: booking.branch?.slug ?? null,
+        birthdayData: booking.birthdayData,
         details: booking.gameId || booking.eventId ? null : birthdayDetails(booking.birthdayData),
         title:
           booking.game?.name ??
@@ -240,6 +245,11 @@ export async function GET(request: Request) {
         note: booking.note,
         createdByName: booking.createdByName,
         createdAt: booking.createdAt,
+        branchName: booking.branch?.name ?? null,
+        discountCode: booking.discountCode,
+        discountAmount: booking.discountAmount,
+        paidAmount: booking.paidAmount,
+        discountPercent: booking.discountPercent,
       }))
     );
   } catch (error) {

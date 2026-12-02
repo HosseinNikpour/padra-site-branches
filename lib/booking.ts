@@ -31,6 +31,8 @@ export type Target = {
   minPlayers: number;
   maxPlayers: number;
   isActive: boolean;
+  branchId: number | null;
+  allowDiscount: boolean;
 };
 
 export type SlotStatus = "available" | "full" | "past";
@@ -62,13 +64,26 @@ export function generateTrackingCode() {
   return `PDR-${code}`;
 }
 
-export class BookingError extends Error {
-  status: number;
+import { BookingError } from "@/lib/booking-error";
+import { discountData, ensureUsesLeft, resolveDiscount } from "@/lib/discount";
 
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
+export { BookingError };
+
+/** درصد تخفیف دستی (فقط ثبت حضوری): ۰ تا ۱۰۰ */
+export function resolvePercent(value: number | null | undefined) {
+  if (value === null || value === undefined) return 0;
+  if (!Number.isInteger(value) || value < 0 || value > 100) throw new BookingError(400, "درصد تخفیف باید بین ۰ تا ۱۰۰ باشد");
+
+  return value;
+}
+
+/** مبلغ پرداخت‌شده‌ی ثبت حضوری: خالی = کل مبلغ؛ نمی‌تواند منفی یا بیشتر از مبلغ کل باشد */
+export function resolvePaidAmount(requested: number | null | undefined, amount: number) {
+  if (requested === null || requested === undefined) return amount;
+  if (!Number.isInteger(requested) || requested < 0) throw new BookingError(400, "مبلغ پرداخت‌شده معتبر نیست");
+  if (requested > amount) throw new BookingError(400, "مبلغ پرداخت‌شده بیشتر از مبلغ کل است");
+
+  return requested;
 }
 
 export function parseTargetType(value: unknown): TargetType | null {
@@ -98,6 +113,8 @@ export async function loadTarget(
       minPlayers: game.minPlayers,
       maxPlayers: game.maxPlayers,
       isActive: game.isActive,
+      branchId: game.branchId,
+      allowDiscount: game.allowDiscount,
     };
   }
 
@@ -117,6 +134,8 @@ export async function loadTarget(
     minPlayers: event.minPlayers,
     maxPlayers: event.capacity ?? 10,
     isActive: event.isActive,
+    branchId: event.branchId,
+    allowDiscount: event.allowDiscount,
   };
 }
 
@@ -227,7 +246,7 @@ export async function getSlots(
       });
     }
   }
-  slots.sort((a, b) => a.startTime.localeCompare(b.startTime));
+  slots.sort((a, b) => bizMinutes(a.startTime) - bizMinutes(b.startTime));
   const uniqueSlots = [...new Map(slots.map((slot) => [slot.startTime, slot])).values()];
   if (uniqueSlots.length === 0) return [];
 
@@ -298,6 +317,14 @@ export type CreateBookingInput = {
   customerName: string;
   customerPhone: string;
   userId?: number | null;
+  /** کد تخفیف (اختیاری) */
+  discountCode?: string | null;
+  /** درصد تخفیف دستی (فقط ثبت حضوری) */
+  discountPercent?: number | null;
+  /** مبلغ پرداخت‌شده (فقط ثبت حضوری؛ خالی = کل مبلغ) */
+  paidAmount?: number | null;
+  /** تأیید پرسنل برای ثبت بیشتر از ظرفیت (فقط ثبت حضوری) */
+  allowOverbook?: boolean;
   /** ثبت حضوری توسط پرسنل: بدون پرداخت آنلاین، مستقیم CONFIRMED و با توضیحات */
   staff?: { id: number; name: string; note: string | null };
 };
@@ -337,8 +364,17 @@ export async function createBooking(input: CreateBookingInput) {
   const slot = slots.find((item) => item.startTime === startTime);
   if (!slot) throw new BookingError(400, "این نوبت وجود ندارد");
   // پرسنل می‌توانند کمتر از حداقل نفرات هم ثبت کنند (تصمیم با خودشان است)؛ سقف ظرفیت همیشه اعمال می‌شود
-  if (quantity > slot.maxPlayers || (!input.staff && quantity < slot.minPlayers)) {
+  if (!input.staff && (quantity > slot.maxPlayers || quantity < slot.minPlayers)) {
     throw new BookingError(400, `تعداد نفرات باید بین ${slot.minPlayers} و ${slot.maxPlayers} باشد`);
+  }
+
+  // پذیرش حضوری: بیشتر از سقف هم ممکن است، ولی ابتدا باید پرسنل تأیید کند
+  if (input.staff && quantity > slot.maxPlayers && !input.allowOverbook) {
+    throw new BookingError(
+      409,
+      `تعداد نفرات (${quantity.toLocaleString("fa-IR")}) بیشتر از حداکثر مجاز این نوبت (${slot.maxPlayers.toLocaleString("fa-IR")} نفر) است.`,
+      "OVER_CAPACITY"
+    );
   }
 
   // مشتری حضوری ممکن است وسط نوبت برسد؛ برای پرسنل فقط نوبتِ تمام‌شده بسته است
@@ -348,9 +384,25 @@ export async function createBooking(input: CreateBookingInput) {
 
   const now = new Date();
 
+  // کد تخفیف: فقط اگر این بازی/ایونت اجازه داده باشد؛ مبلغ همیشه سمت سرور حساب می‌شود
+  const baseAmount = slot.price * quantity;
+  const pct = input.staff ? resolvePercent(input.discountPercent) : 0;
+  const afterPercent = baseAmount - Math.floor((baseAmount * pct) / 100);
+  let applied = null as Awaited<ReturnType<typeof resolveDiscount>> | null;
+
+  if (input.discountCode) {
+    if (!target.allowDiscount) throw new BookingError(400, "برای این مورد امکان استفاده از کد تخفیف وجود ندارد");
+
+    applied = await resolveDiscount(prisma, { code: input.discountCode, kind: target.type, amount: afterPercent, branchId: target.branchId });
+  }
+
+  const finalAmount = applied ? applied.final : afterPercent;
+
   return prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${lockKey(target, date)})`;
+
+      if (applied) await ensureUsesLeft(tx, applied.row);
 
       const aggregate = await tx.booking.aggregate({
         where: {
@@ -364,7 +416,17 @@ export async function createBooking(input: CreateBookingInput) {
 
       const remaining = slot.capacity - (aggregate._sum.quantity ?? 0);
 
-      if (remaining < quantity) {
+      if (remaining < quantity && input.staff && !input.allowOverbook) {
+        throw new BookingError(
+          409,
+          remaining <= 0
+            ? `ظرفیت این نوبت تکمیل است و ${quantity.toLocaleString("fa-IR")} نفر به آن اضافه می‌شود.`
+            : `ظرفیت باقی‌مانده‌ی این نوبت ${remaining.toLocaleString("fa-IR")} نفر است، ولی ${quantity.toLocaleString("fa-IR")} نفر ثبت می‌کنید.`,
+          "OVER_CAPACITY"
+        );
+      }
+
+      if (remaining < quantity && !input.staff) {
         throw new BookingError(
           409,
           remaining <= 0
@@ -383,8 +445,12 @@ export async function createBooking(input: CreateBookingInput) {
           customerName: input.customerName,
           customerPhone: input.customerPhone,
           quantity,
-          // مبلغ همیشه سمت سرور از روی قیمت فعلی محاسبه می‌شود
-          amount: slot.price * quantity,
+          // مبلغ همیشه سمت سرور از روی قیمت فعلی محاسبه می‌شود (بعد از کسر تخفیف)
+          amount: finalAmount,
+          branchId: target.branchId,
+          ...discountData(applied),
+          discountAmount: baseAmount - finalAmount,
+          discountPercent: pct,
           ...(input.staff
             ? {
                 // پرداخت آنلاین ندارد: ظرفیت بلافاصله قطعی می‌شود. paidAt خالی می‌ماند تا job پیامک دخالت نکند.
@@ -396,6 +462,7 @@ export async function createBooking(input: CreateBookingInput) {
                 createdById: input.staff.id,
                 createdByName: input.staff.name,
                 smsSentAt: now,
+                paidAmount: resolvePaidAmount(input.paidAmount, finalAmount),
               }
             : {
                 status: "PENDING",
