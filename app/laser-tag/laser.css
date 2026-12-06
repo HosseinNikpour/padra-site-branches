@@ -41,3 +41,14 @@
 @keyframes lt-sweep{from{transform:rotate(-6deg) scale(1.1)}to{transform:rotate(6deg) scale(1.1)}}
 @media (max-width:640px){.lt-row{grid-template-columns:1fr}.lt-nums{grid-template-columns:repeat(5,1fr)}}
 @media (prefers-reduced-motion:reduce){.lt-beams{animation:none}}
+
+@media (max-width:640px){
+  .lt-hero{padding:38px 14px 64px}
+  .lt-wrap{padding:0 10px;gap:12px}
+  .lt-card{padding:16px;border-radius:14px}
+  .lt-input{font-size:16px;height:48px}
+  .lt-area{height:auto}
+  .lt-chip{padding:8px 14px}
+  .lt-grid{min-width:340px;border-spacing:4px}
+  .lt-cell{height:36px}
+}

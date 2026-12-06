@@ -45,3 +45,12 @@
 .bf-filters>*{flex:0 1 auto}
 .bf-filters select{min-width:180px}
 .bf-filters>button{height:44px;align-self:flex-end}
+
+@media (max-width:820px){
+  .bf-filters>*{flex:1 1 150px}
+  .bf-filters select{min-width:0;width:100%}
+  .bf-filters>button{height:46px}
+  .bv-tab{flex:1 1 auto;text-align:center}
+  .bm-head h3{flex:1 1 100%;order:-1}
+  .crud-page input,.crud-page select,.crud-page textarea{font-size:16px}
+}

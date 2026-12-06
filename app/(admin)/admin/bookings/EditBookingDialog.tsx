@@ -219,12 +219,12 @@ export default function EditBookingDialog({
       role="dialog"
       aria-modal="true"
       aria-label="ویرایش رزرو"
-      style={{ position: "fixed", inset: 0, background: "rgba(10,20,35,.5)", zIndex: 1000, display: "grid", placeItems: "center", padding: 16 }}
+      style={{ position: "fixed", inset: 0, background: "rgba(10,20,35,.5)", zIndex: 1000, display: "grid", placeItems: "center", padding: "clamp(8px, 3vw, 16px)" }}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <form
         onSubmit={submit}
-        style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 980, maxHeight: "92vh", overflow: "auto", padding: 22, boxShadow: "0 30px 80px -30px rgba(0,0,0,.6)" }}
+        style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 980, maxHeight: "92vh", overflow: "auto", padding: "clamp(14px, 4vw, 22px)", boxShadow: "0 30px 80px -30px rgba(0,0,0,.6)" }}
       >
         <h2 style={{ margin: "0 0 4px" }}>ویرایش رزرو</h2>
         <p style={{ margin: "0 0 14px", color: "#6b747d", fontSize: 13 }}>

@@ -110,3 +110,8 @@ img {
     transform: translateY(0);
   }
 }
+
+
+/* موبایل: جلوگیری از اسکرول افقی بدون خراب کردن sticky */
+html,body{max-width:100%;overflow-x:clip}
+img,video{max-width:100%}
