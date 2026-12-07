@@ -107,6 +107,14 @@ export default async function AdminLayout({
             </Link>
           )}
 
+          {/* Student discounts */}
+          {can("bookings.view") && (
+            <Link href="/admin/student-discounts" className="admin-nav-item">
+              <NavIcon name="bookings" />
+              تخفیف دانشجویی
+            </Link>
+          )}
+
           {/* Join requests */}
           {can("bookings.view") && (
             <Link href="/admin/join-requests" className="admin-nav-item">

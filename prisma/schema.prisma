@@ -777,3 +777,43 @@ model DiscountCode {
 
   @@index([isActive])
 }
+
+// =========================
+// Student Day discount credits
+// =========================
+
+model StudentDiscount {
+  id                Int      @id @default(autoincrement())
+  fullName          String
+  studentNumber     String   @unique
+  phone             String
+  university        String
+  note              String?
+  totalCredits      Int      @default(5)
+  discountAmount    Int      @default(200000) // تومان
+  registeredById    Int?
+  registeredByName  String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  redemptions       StudentDiscountRedemption[]
+
+  @@index([phone])
+  @@index([fullName])
+  @@index([createdAt])
+}
+
+model StudentDiscountRedemption {
+  id             Int      @id @default(autoincrement())
+  studentId      Int
+  student        StudentDiscount @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  usedDate       DateTime @db.Date
+  amount         Int      @default(200000)
+  redeemedById   Int?
+  redeemedByName String
+  note           String?
+  createdAt      DateTime @default(now())
+
+  @@unique([studentId, usedDate])
+  @@index([usedDate])
+  @@index([redeemedById])
+}

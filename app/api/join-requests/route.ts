@@ -38,10 +38,10 @@ export async function POST(request: Request) {
     const groupType = String(body.groupType ?? "");
     if (!(groupType in GROUP_TYPES)) return bad("نوع گروه را انتخاب کنید");
 
-    const ageRanges = [...new Set(Array.isArray(body.ageRanges) ? body.ageRanges.map(String) : [])].filter((a) => a in AGE_RANGES);
+    const ageRanges: string[] = [...new Set<string>(Array.isArray(body.ageRanges) ? body.ageRanges.map((value: unknown) => String(value)) : [])].filter((value) => value in AGE_RANGES);
     if (ageRanges.length === 0) return bad("حداقل یک رده سنی را انتخاب کنید");
 
-    const slots = [...new Set(Array.isArray(body.slots) ? body.slots.map(String) : [])].filter((s) => ALL_SLOTS.includes(s));
+    const slots: string[] = [...new Set<string>(Array.isArray(body.slots) ? body.slots.map((value: unknown) => String(value)) : [])].filter((value) => ALL_SLOTS.includes(value));
     if (slots.length === 0) return bad("حداقل یک روز و ساعت را انتخاب کنید");
 
     const note = String(body.note ?? "").trim().slice(0, 300) || null;
