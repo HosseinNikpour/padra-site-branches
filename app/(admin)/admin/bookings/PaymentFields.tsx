@@ -1,6 +1,7 @@
 "use client";
 
 import { CrudField } from "@/components/admin/crud/CrudPage";
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL } from "@/lib/payment-method";
 
 import "./bookings-views.css";
 
@@ -18,6 +19,8 @@ export default function PaymentFields({
   message,
   unitPrice,
   quantity,
+  method,
+  onMethodChange,
 }: {
   total: number;
   paidInput: string | null;
@@ -25,6 +28,9 @@ export default function PaymentFields({
   message?: string;
   unitPrice?: number | null;
   quantity?: number;
+  /** نوع پرداخت (GATEWAY | CARD_TO_CARD | POS | CASH)؛ خالی = انتخاب نشده */
+  method?: string;
+  onMethodChange?: (value: string) => void;
 }) {
   const paid = paidInput === null ? total : Number(paidInput) || 0;
   const remaining = Math.max(total - paid, 0);
@@ -55,6 +61,17 @@ export default function PaymentFields({
             style={{ color: remaining > 0 ? "#b42318" : "#0c8a50", fontWeight: 700 }}
           />
         </CrudField>
+
+        {onMethodChange && (
+          <CrudField label="نوع پرداخت">
+            <select value={method ?? ""} onChange={(e) => onMethodChange(e.target.value)}>
+              <option value="">انتخاب کنید</option>
+              {PAYMENT_METHODS.map((m) => (
+                <option key={m} value={m}>{PAYMENT_METHOD_LABEL[m]}</option>
+              ))}
+            </select>
+          </CrudField>
+        )}
       </div>
 
       {unitPrice === 0 && (

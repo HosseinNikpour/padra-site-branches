@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { parsePaymentMethod } from "@/lib/payment-method";
 
 import { dbDate, isValidDate } from "@/lib/availability";
 import { BIRTHDAY_SLOTS, CHILD_AGE_LIMIT, birthdayLockKey, countBirthdays } from "@/lib/birthday";
@@ -297,6 +298,14 @@ export async function editBooking(id: number, body: Record<string, unknown>, act
   if (paid !== booking.paidAmount) {
     data.paidAmount = paid;
     changes.push("مبلغ پرداخت‌شده");
+  }
+
+  if (has(body, "paymentMethod")) {
+    const method = parsePaymentMethod(body.paymentMethod);
+    if (method !== booking.paymentMethod) {
+      data.paymentMethod = method;
+      changes.push("نوع پرداخت");
+    }
   }
 
   if (changes.length === 0) return booking;

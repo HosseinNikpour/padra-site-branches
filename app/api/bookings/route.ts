@@ -204,6 +204,7 @@ export async function GET(request: Request) {
         game: { select: { id: true, name: true } },
         event: { select: { id: true, title: true } },
         branch: { select: { name: true, slug: true } },
+        _count: { select: { attendees: true } },
       },
       orderBy: [{ date: "desc" }, { startTime: "asc" }, { id: "desc" }],
       take: 500,
@@ -249,6 +250,8 @@ export async function GET(request: Request) {
         discountCode: booking.discountCode,
         discountAmount: booking.discountAmount,
         paidAmount: booking.paidAmount,
+        paymentMethod: booking.paymentMethod,
+        attendeesCount: booking._count.attendees,
         discountPercent: booking.discountPercent,
       }))
     );

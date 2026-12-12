@@ -1,0 +1,29 @@
+/* صفحه‌ی ثبت اطلاعات نفرات رزرو */
+.at-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px 20px;margin:0}
+.at-summary div{display:flex;flex-direction:column;gap:2px}
+.at-summary dt{font-size:12px;color:#6b747d}
+.at-summary dd{margin:0;font-weight:700;color:#1f2933}
+
+.at-progress{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.at-progress b{font-size:15px}
+.at-bar{flex:1 1 160px;height:8px;border-radius:99px;background:#e5eaf0;overflow:hidden}
+.at-bar i{display:block;height:100%;background:#0c8a50;border-radius:99px;transition:width .2s}
+
+.at-list{display:flex;flex-direction:column;gap:10px}
+.at-row{display:grid;grid-template-columns:36px minmax(160px,2fr) minmax(130px,1.2fr) 80px 120px minmax(140px,1.6fr);gap:10px;align-items:end;padding:10px 12px;border:1px solid #dde3e8;border-radius:12px;background:#fff}
+.at-row.done{border-color:#9bd9b8;background:#f4fbf7}
+.at-num{align-self:center;width:30px;height:30px;border-radius:50%;background:#eef2f6;color:#33404c;display:grid;place-items:center;font-weight:800;font-size:13px}
+.at-row.done .at-num{background:#0c8a50;color:#fff}
+.at-row .crud-field{margin:0}
+
+@media (max-width:900px){
+  .at-row{grid-template-columns:36px 1fr 1fr}
+  .at-row .crud-field:nth-of-type(1){grid-column:span 2}
+  .at-row .crud-field:last-of-type{grid-column:1 / -1}
+}
+@media (max-width:560px){
+  .at-row{grid-template-columns:36px 1fr}
+  .at-row .crud-field,.at-row .crud-field:nth-of-type(1){grid-column:1 / -1}
+  .at-num{align-self:start}
+}
+.at-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;position:sticky;bottom:0;padding:12px 0;background:linear-gradient(to top,#fff 70%,transparent)}

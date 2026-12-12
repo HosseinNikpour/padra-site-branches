@@ -40,16 +40,7 @@
 .bf-hint{display:block;margin:-4px 0 10px;font-size:12px}
 .bf-warn{color:#b42318;font-weight:700}
 
-/* ردیف فیلترهای فهرست: تاریخ، امروز، همه‌ی تاریخ‌ها، نوع، وضعیت */
-.bf-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:12px}
-.bf-filters>*{flex:0 1 auto}
-.bf-filters select{min-width:180px}
-.bf-filters>button{height:44px;align-self:flex-end}
-
 @media (max-width:820px){
-  .bf-filters>*{flex:1 1 150px}
-  .bf-filters select{min-width:0;width:100%}
-  .bf-filters>button{height:46px}
   .bv-tab{flex:1 1 auto;text-align:center}
   .bm-head h3{flex:1 1 100%;order:-1}
   .crud-page input,.crud-page select,.crud-page textarea{font-size:16px}

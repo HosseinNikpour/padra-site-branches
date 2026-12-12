@@ -43,6 +43,7 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
   const [note, setNote] = useState("");
   const [discountCode, setDiscountCode] = useState("");
   const [paidInput, setPaidInput] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState("");
   const [discountPercent, setDiscountPercent] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,6 +97,7 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
     setError("");
 
     if (!targetId || !startTime) return setError("بازی/ایونت و نوبت را انتخاب کنید");
+    if ((paidInput === null ? total : Number(paidInput) || 0) > 0 && !paymentMethod) return setError("نوع پرداخت را انتخاب کنید");
 
     try {
       setBusy(true);
@@ -103,7 +105,7 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
       const response = await fetch("/api/bookings/staff", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, id: Number(targetId), date, startTime, quantity, customerName, customerPhone, note, discountCode: discountCode.trim() || undefined, discountPercent: pct || undefined, paidAmount: paidInput === null ? undefined : Number(paidInput) || 0, allowOverbook: allowOverbook || undefined }),
+        body: JSON.stringify({ type, id: Number(targetId), date, startTime, quantity, customerName, customerPhone, note, discountCode: discountCode.trim() || undefined, discountPercent: pct || undefined, paidAmount: paidInput === null ? undefined : Number(paidInput) || 0, paymentMethod: paymentMethod || undefined, allowOverbook: allowOverbook || undefined }),
       });
       const data = await response.json().catch(() => ({}));
 
@@ -127,6 +129,7 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
       setDiscountCode("");
       setDiscountPercent("");
       setPaidInput(null);
+      setPaymentMethod("");
       setQuantity(1);
       setStartTime("");
       onCreated();
@@ -234,6 +237,8 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
           total={total}
           paidInput={paidInput}
           onPaidChange={setPaidInput}
+          method={paymentMethod}
+          onMethodChange={setPaymentMethod}
           message={discountSum > 0 ? `تخفیف کل: ${discountSum.toLocaleString("fa-IR")} تومان${preview.message ? ` — ${preview.message}` : ""}` : preview.message}
           unitPrice={selected ? selected.price : null}
           quantity={quantity}

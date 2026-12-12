@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { parsePaymentMethod } from "@/lib/payment-method";
 
 import { dbDate, isValidDate, nowInTehran, timeToMinutes } from "@/lib/availability";
 import { BookingError, HOLD_MINUTES, generateTrackingCode, holdingFilter, recordStatus, resolvePaidAmount, resolvePercent } from "@/lib/booking";
@@ -92,6 +93,7 @@ export type BirthdayBookingInput = {
   discountCode?: string | null;
   discountPercent?: number | null;
   paidAmount?: number | null;
+  paymentMethod?: string | null;
   /** ثبت حضوری توسط پرسنل: بدون پرداخت و بلافاصله قطعی */
   staff?: { id: number; name: string; note: string | null };
 };
@@ -189,6 +191,7 @@ export async function createBirthdayBooking(input: BirthdayBookingInput) {
                 createdByName: input.staff.name,
                 smsSentAt: now,
                 paidAmount: resolvePaidAmount(input.paidAmount, finalAmount),
+                paymentMethod: parsePaymentMethod(input.paymentMethod),
               }
             : {
                 status: "PENDING",
@@ -252,6 +255,7 @@ export type CampBookingInput = {
   discountCode?: string | null;
   discountPercent?: number | null;
   paidAmount?: number | null;
+  paymentMethod?: string | null;
   staff: { id: number; name: string };
 };
 
@@ -303,6 +307,7 @@ export async function createCampBooking(input: CampBookingInput) {
         createdByName: input.staff.name,
         smsSentAt: now,
         paidAmount: resolvePaidAmount(input.paidAmount, finalAmount),
+        paymentMethod: parsePaymentMethod(input.paymentMethod),
         birthdayData: {
           type: "CAMP",
           branchName: input.branch.name,

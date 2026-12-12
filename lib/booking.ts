@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { parsePaymentMethod } from "@/lib/payment-method";
 
 import type { Prisma } from "@prisma/client";
 
@@ -323,6 +324,8 @@ export type CreateBookingInput = {
   discountPercent?: number | null;
   /** مبلغ پرداخت‌شده (فقط ثبت حضوری؛ خالی = کل مبلغ) */
   paidAmount?: number | null;
+  /** نوع پرداخت (فقط ثبت حضوری) */
+  paymentMethod?: string | null;
   /** تأیید پرسنل برای ثبت بیشتر از ظرفیت (فقط ثبت حضوری) */
   allowOverbook?: boolean;
   /** ثبت حضوری توسط پرسنل: بدون پرداخت آنلاین، مستقیم CONFIRMED و با توضیحات */
@@ -463,6 +466,7 @@ export async function createBooking(input: CreateBookingInput) {
                 createdByName: input.staff.name,
                 smsSentAt: now,
                 paidAmount: resolvePaidAmount(input.paidAmount, finalAmount),
+                paymentMethod: parsePaymentMethod(input.paymentMethod),
               }
             : {
                 status: "PENDING",

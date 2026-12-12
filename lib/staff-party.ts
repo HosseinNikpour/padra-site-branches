@@ -3,6 +3,7 @@ import { CHILD_AGE_LIMIT, createBirthdayBooking, createCampBooking } from "@/lib
 import { BookingError } from "@/lib/booking";
 import { PHONE_ERROR, parsePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
+import { parsePaymentMethod } from "@/lib/payment-method";
 
 const int = (v: unknown) => (v === null || v === undefined || v === "" ? NaN : Number(v));
 
@@ -38,6 +39,8 @@ export async function createStaffParty(
   const discountPercent = body.discountPercent === undefined || body.discountPercent === null || body.discountPercent === "" ? null : Number(body.discountPercent);
   const paidAmount = body.paidAmount === undefined || body.paidAmount === null || body.paidAmount === "" ? null : Number(body.paidAmount);
 
+  const paymentMethod = parsePaymentMethod(body.paymentMethod);
+
   const rawPhone = String(body.customerPhone ?? "").trim();
   const phone = rawPhone ? parsePhone(rawPhone) : "";
   if (phone === null) throw new BookingError(400, `${PHONE_ERROR} — یا خالی بگذارید`);
@@ -64,6 +67,7 @@ export async function createStaffParty(
       discountCode,
       discountPercent,
       paidAmount,
+      paymentMethod,
       staff,
     });
 
@@ -116,6 +120,7 @@ export async function createStaffParty(
     discountCode,
     discountPercent,
     paidAmount,
+    paymentMethod,
     staff: { ...staff, note: note || null },
   });
 

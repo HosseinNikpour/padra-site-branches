@@ -55,6 +55,7 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
   const [note, setNote] = useState("");
   const [discountCode, setDiscountCode] = useState("");
   const [paidInput, setPaidInput] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState("");
   const [discountPercent, setDiscountPercent] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -150,6 +151,7 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
     if (!branch) return setError("حساب شما به شعبه‌ای متصل نیست");
     if (customerName.trim().length < 2) return setError(camp ? "نام هماهنگ‌کننده را وارد کنید" : "نام مشتری را وارد کنید");
     if (!game) return setError("پکیج را انتخاب کنید");
+    if ((paidInput === null ? payable : Number(paidInput) || 0) > 0 && !paymentMethod) return setError("نوع پرداخت را انتخاب کنید");
 
     const body: Record<string, unknown> = {
       type: mode,
@@ -163,6 +165,7 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
       discountCode: discountCode.trim() || undefined,
       discountPercent: pct || undefined,
       paidAmount: paidInput === null ? undefined : Number(paidInput) || 0,
+      paymentMethod: paymentMethod || undefined,
     };
 
     if (camp) {
@@ -203,6 +206,7 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
       setDiscountCode("");
       setDiscountPercent("");
       setPaidInput(null);
+      setPaymentMethod("");
       setStartTime("");
       setExtraIds([]);
       onCreated();
@@ -346,7 +350,7 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
         <input value={discountCode} onChange={(e) => setDiscountCode(e.target.value)} dir="ltr" placeholder="مثلاً PDR12345" />
       </CrudField>
 
-      <PaymentFields total={payable} paidInput={paidInput} onPaidChange={setPaidInput} message={discountSum > 0 ? `تخفیف کل: ${discountSum.toLocaleString("fa-IR")} تومان${preview.message ? ` — ${preview.message}` : ""}` : preview.message} />
+      <PaymentFields total={payable} paidInput={paidInput} onPaidChange={setPaidInput} method={paymentMethod} onMethodChange={setPaymentMethod} message={discountSum > 0 ? `تخفیف کل: ${discountSum.toLocaleString("fa-IR")} تومان${preview.message ? ` — ${preview.message}` : ""}` : preview.message} />
 
       <CrudField label="توضیحات (اختیاری)">
         <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={500} placeholder={camp ? "مثلاً: اردوی مدرسه، ناهار هماهنگ شده" : "مثلاً: پرداخت نقدی، درخواست دکور"} />

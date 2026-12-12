@@ -4,6 +4,7 @@ import { authorize } from "@/lib/auth";
 import { BookingError, createBooking, loadTarget, parseTargetType } from "@/lib/booking";
 import { NO_BRANCH_MESSAGE, resolveStaffBranch, targetScope } from "@/lib/branch-scope";
 import { createStaffParty } from "@/lib/staff-party";
+import { parsePaymentMethod } from "@/lib/payment-method";
 import { PHONE_ERROR, parsePhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
@@ -111,6 +112,7 @@ export async function POST(request: Request) {
       discountCode: body.discountCode ? String(body.discountCode) : null,
       discountPercent: body.discountPercent === undefined || body.discountPercent === null || body.discountPercent === "" ? null : Number(body.discountPercent),
       paidAmount: body.paidAmount === undefined || body.paidAmount === null || body.paidAmount === "" ? null : Number(body.paidAmount),
+      paymentMethod: parsePaymentMethod(body.paymentMethod),
       allowOverbook: body.allowOverbook === true,
       staff: { id: auth.user.id, name: auth.user.name, note: note || null },
     });

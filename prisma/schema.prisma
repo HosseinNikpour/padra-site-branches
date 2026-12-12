@@ -291,8 +291,12 @@ model Booking {
   // مبلغ پرداخت‌شده؛ «کل» همان amount و «باقی‌مانده» = amount − paidAmount است (ذخیره نمی‌شود، محاسبه می‌شود)
   paidAmount Int @default(0)
 
-  payments Payment[]
-  history  BookingStatusHistory[]
+  // نوع پرداخت: GATEWAY (درگاه) | CARD_TO_CARD (کارت به کارت) | POS (پوز) | CASH (نقدی)؛ null = ثبت نشده
+  paymentMethod String?
+
+  payments  Payment[]
+  history   BookingStatusHistory[]
+  attendees BookingAttendee[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -816,4 +820,25 @@ model StudentDiscountRedemption {
   @@unique([studentId, usedDate])
   @@index([usedDate])
   @@index([redeemedById])
+}
+
+
+/// اطلاعات هر نفرِ حاضر در یک رزرو (ثبت حضوری هنگام ورود به سانس).
+/// تعداد ردیف‌ها نباید از quantity رزرو بیشتر شود.
+model BookingAttendee {
+  id Int @id @default(autoincrement())
+
+  bookingId Int
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  fullName String
+  phone    String?
+  age      Int?
+  gender   String? // MALE | FEMALE
+  note     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([bookingId])
 }

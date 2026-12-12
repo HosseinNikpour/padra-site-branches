@@ -1,0 +1,79 @@
+/* فهرست رزروها: کارت‌های فشرده به‌جای جدول چندستونه (بدون اسکرول افقی، مناسب موبایل) */
+
+/* نوار فیلتر */
+.bf-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end;margin-bottom:14px}
+.bf-bar .crud-field{margin-bottom:0}
+.bf-bar .bf-wide{grid-column:1/-1}
+.bf-quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bf-quick .crud-button{height:44px;min-height:44px;padding:0 10px}
+.bf-clear{justify-self:start;background:none;border:0;color:var(--crud-primary,#123e73);font:inherit;font-size:12px;font-weight:800;cursor:pointer;padding:4px 0;text-decoration:underline}
+
+/* خلاصه‌ی جمع‌ها */
+.bk-sum{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.bk-sum span{display:inline-flex;gap:6px;align-items:baseline;padding:7px 12px;border-radius:10px;background:#f4f7fa;color:#34485c;font-size:12px}
+.bk-sum b{font-size:13px;color:#17212b}
+.bk-sum .due b{color:#b42318}
+
+/* کارت رزرو */
+.bk-list{display:flex;flex-direction:column;gap:10px}
+.bk{display:grid;grid-template-columns:92px minmax(0,1.7fr) minmax(150px,1fr) auto;grid-template-areas:"when main money actions" "toggle toggle toggle toggle" "details details details details";gap:6px 18px;align-items:start;padding:14px 16px;border:1px solid #e4edf6;border-radius:14px;background:#fff}
+.bk:hover{border-color:#c9dbee}
+.bk--off{background:#fafbfc}
+.bk--off .bk-main,.bk--off .bk-money,.bk--off .bk-when{opacity:.65}
+
+.bk-when{grid-area:when;display:flex;flex-direction:column;gap:2px;padding-inline-end:14px;border-inline-end:1px solid #edf2f7}
+.bk-when b{font-size:20px;line-height:1.2;color:#123e73;text-align:right}
+.bk-when span,.bk-when small{font-size:11px;color:#7b8da3;text-align:right}
+
+.bk-main{grid-area:main;min-width:0}
+.bk-main h3{margin:0 0 4px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px}
+.bk-title{font-weight:800;color:#17212b}
+.bk-who{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:12px;color:#34485c}
+.bk-who a{color:#123e73;font-weight:700;text-decoration:none}
+.bk-src{padding:2px 8px;border-radius:6px;background:#f1f3f5;color:#5b6772;font-size:10px;font-weight:800}
+.bk-sub{margin:3px 0 0;font-size:11px;color:#7b8da3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+.bk-badge{display:inline-flex;padding:4px 9px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap}
+.bk-badge--ok{background:#eefaf3;color:#23824b}
+.bk-badge--wait{background:#fff6e5;color:#9a5b00}
+.bk-badge--off{background:#f1f3f5;color:#77818a}
+
+.bk-money{grid-area:money;display:flex;flex-direction:column;gap:3px;font-size:12px;color:#34485c}
+.bk-people{font-weight:800;color:#17212b}
+.bk-amount b{font-size:14px;color:#17212b}
+.bk-rem{font-weight:800}
+.bk-rem--due{color:#b42318}.bk-rem--ok{color:#0c8a50}.bk-rem--off{color:#7b8da3}
+.bk-money small{font-size:11px;color:#7b8da3}
+
+.bk-actions{grid-area:actions;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:260px}
+.bk-actions .crud-button{min-height:36px;padding:6px 12px}
+
+.bk-toggle{grid-area:toggle;justify-self:start;display:inline-flex;gap:6px;align-items:center;background:none;border:0;padding:2px 0;color:#7b8da3;font:inherit;font-size:11px;font-weight:800;cursor:pointer}
+.bk-toggle:hover{color:#123e73}
+.bk-toggle i{font-style:normal;font-size:10px}
+
+.bk-details{grid-area:details;margin:6px 0 0;padding:12px 14px;border-radius:10px;background:#f8fbfe;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 18px}
+.bk-details div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bk-details dt{font-size:10px;color:#7b8da3;font-weight:800}
+.bk-details dd{margin:0;font-size:12px;color:#17212b;word-break:break-word}
+
+/* تبلت و موبایل */
+@media (max-width:860px){
+  .bk{grid-template-columns:78px minmax(0,1fr);grid-template-areas:"when main" "money money" "actions actions" "toggle toggle" "details details";gap:10px 12px;padding:14px}
+  .bk-when{padding-inline-end:10px}
+  .bk-when b{font-size:17px}
+  .bk-money{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:10px 12px;border-radius:10px;background:#f8fbfe}
+  .bk-money small{flex-basis:100%}
+  .bk-actions{max-width:none;justify-content:stretch;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .bk-actions .crud-button{min-height:44px;width:100%}
+  .bk-toggle{padding:6px 0}
+  .bf-bar{grid-template-columns:1fr 1fr}
+  .bf-bar .crud-field.bf-date,.bf-bar .bf-wide{grid-column:1/-1}
+}
+@media (max-width:480px){
+  .bf-bar{grid-template-columns:1fr 1fr;gap:10px}
+  .bf-bar .crud-field:nth-child(2){grid-column:1/-1}
+  .bf-bar select{padding-inline:10px}
+  .bk-details{grid-template-columns:1fr 1fr}
+  .crud-page input,.crud-page select,.crud-page textarea{font-size:16px}
+}

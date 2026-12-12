@@ -11,69 +11,17 @@ import {
 import JalaliDateSelect from "@/components/staff/JalaliDateSelect";
 import "@/components/staff/staff.css";
 import { businessNow } from "@/lib/availability";
+import { paymentMethodLabel } from "@/lib/payment-method";
 import { matchesQuery } from "@/lib/search";
 
 import DailyView from "./DailyView";
 import EditBookingDialog from "./EditBookingDialog";
+import BookingRow from "./BookingRow";
+import { KIND_LABEL, STATUS_LABEL, formatDate, type Booking } from "./booking-ui";
 import MonthView from "./MonthView";
 import StaffBookingForm from "./StaffBookingForm";
 import "./bookings-views.css";
-
-type Booking = {
-  id: number;
-  kind: "game" | "event" | "birthday" | "camp";
-  details?: string | null;
-  title: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  customerName: string;
-  customerPhone: string;
-  quantity: number;
-  amount: number;
-  status: "PENDING" | "CONFIRMED" | "CANCELLED";
-  expiresAt: string | null;
-  trackingCode: string | null;
-  paymentRef: string | null;
-  registered: boolean;
-  source: "ONLINE" | "STAFF";
-  note: string | null;
-  createdByName: string | null;
-  createdAt: string;
-  branchName?: string | null;
-  discountCode?: string | null;
-  discountAmount?: number;
-  discountPercent?: number;
-  paidAmount: number;
-  gameId?: number | null;
-  eventId?: number | null;
-  branchSlug?: string | null;
-  birthdayData?: Record<string, unknown> | null;
-};
-
-const KIND_LABEL: Record<Booking["kind"], string> = {
-  game: "بازی",
-  event: "ایونت",
-  birthday: "تولد",
-  camp: "اردو",
-};
-
-const STATUS_LABEL: Record<Booking["status"], string> = {
-  PENDING: "در انتظار پرداخت",
-  CONFIRMED: "پرداخت‌شده",
-  CANCELLED: "لغو شده",
-};
-
-function formatDate(date: string) {
-  return new Intl.DateTimeFormat("fa-IR", {
-    calendar: "persian",
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${date}T00:00:00Z`));
-}
+import "./bookings-list.css";
 
 function searchText(booking: Booking) {
   return [
@@ -95,6 +43,7 @@ function searchText(booking: Booking) {
     booking.createdByName ?? "",
     booking.branchName ?? "",
     booking.discountCode ?? "",
+    paymentMethodLabel(booking.paymentMethod),
   ].join(" ");
 }
 
@@ -106,6 +55,9 @@ export default function AdminBookingsPage() {
   const [status, setStatus] = useState("CONFIRMED");
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState("");
+  const [titleFilter, setTitleFilter] = useState("");
+  const [slotFilter, setSlotFilter] = useState("");
+  const [catalog, setCatalog] = useState<string[]>([]);
   const [view, setView] = useState<"list" | "day" | "month">("list");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -140,6 +92,26 @@ export default function AdminBookingsPage() {
     load();
   }, [load]);
 
+  // نام همه‌ی بازی‌ها و ایونت‌های فعال برای فیلتر (مستقل از تاریخ)؛ اگر دسترسی نبود، از رزروهای بارگذاری‌شده استفاده می‌شود
+  useEffect(() => {
+    let active = true;
+
+    fetch("/api/bookings/staff")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setCatalog([
+          ...(data.games ?? []).map((g: { name: string }) => g.name),
+          ...(data.events ?? []).map((e: { name: string }) => e.name),
+        ]);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   async function changeStatus(id: number, next: Booking["status"]) {
     if (
       next === "CANCELLED" &&
@@ -172,11 +144,48 @@ export default function AdminBookingsPage() {
     }
   }
 
-  // جست‌وجوی سمت کلاینت روی همه‌ی ستون‌های جدول
+  const titleOptions = useMemo(() => {
+    const names = new Set<string>(catalog);
+    bookings.forEach((b) => {
+      if (b.kind === "game" || b.kind === "event") names.add(b.title);
+    });
+    return [...names].sort((a, b) => a.localeCompare(b, "fa"));
+  }, [catalog, bookings]);
+
+  // سانس‌های موجود (ساعت شروع تا پایان) بر اساس رزروهای بارگذاری‌شده و بازی انتخابی
+  const slotOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    bookings
+      .filter((b) => (!titleFilter || b.title === titleFilter) && (!kindFilter || b.kind === kindFilter))
+      .forEach((b) => map.set(b.startTime, b.endTime === b.startTime ? b.startTime : `${b.startTime} – ${b.endTime}`));
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [bookings, titleFilter, kindFilter]);
+
+  // جست‌وجوی سمت کلاینت روی همه‌ی مشخصات رزرو
   const visible = useMemo(
-    () => bookings.filter((booking) => (!kindFilter || booking.kind === kindFilter) && matchesQuery(searchText(booking), query)),
-    [bookings, query, kindFilter]
+    () =>
+      bookings.filter(
+        (booking) =>
+          (!kindFilter || booking.kind === kindFilter) &&
+          (!titleFilter || booking.title === titleFilter) &&
+          (!slotFilter || booking.startTime === slotFilter) &&
+          matchesQuery(searchText(booking), query)
+      ),
+    [bookings, query, kindFilter, titleFilter, slotFilter]
   );
+
+  const hasLocalFilter = Boolean(kindFilter || titleFilter || slotFilter || query);
+
+  function clearLocalFilters() {
+    setKindFilter("");
+    setTitleFilter("");
+    setSlotFilter("");
+    setQuery("");
+  }
+
+  const live = visible.filter((booking) => booking.status !== "CANCELLED");
+  const totalPaid = live.reduce((sum, booking) => sum + booking.paidAmount, 0);
+  const totalDue = live.reduce((sum, booking) => sum + Math.max(booking.amount - booking.paidAmount, 0), 0);
 
   const activePeople = visible
     .filter((booking) => booking.status !== "CANCELLED")
@@ -218,8 +227,8 @@ export default function AdminBookingsPage() {
             : `همه‌ی تاریخ‌ها — مجموع نفرات فعال: ${activePeople.toLocaleString("fa-IR")}`
         }
       >
-        <div className="bf-filters">
-          <CrudField label="تاریخ (شمسی)">
+        <div className="bf-bar">
+          <CrudField label="تاریخ (شمسی)" className="bf-date">
             <JalaliDateSelect
               value={date || businessNow().date}
               onChange={setDate}
@@ -228,21 +237,55 @@ export default function AdminBookingsPage() {
             />
           </CrudField>
 
-          <button type="button" className="crud-button crud-button--secondary" onClick={() => setDate(businessNow().date)}>
-            امروز
-          </button>
-          <button
-            type="button"
-            className={`crud-button ${date ? "crud-button--secondary" : ""}`}
-            onClick={() => setDate("")}
-            title="فیلتر تاریخ خاموش می‌شود"
-          >
-            همه‌ی تاریخ‌ها
-          </button>
+          <CrudField label="میان‌بر تاریخ">
+            <div className="bf-quick">
+              <button type="button" className={`crud-button ${date === businessNow().date ? "" : "crud-button--secondary"}`} onClick={() => setDate(businessNow().date)}>
+                امروز
+              </button>
+              <button
+                type="button"
+                className={`crud-button ${date ? "crud-button--secondary" : ""}`}
+                onClick={() => setDate("")}
+                title="فیلتر تاریخ خاموش می‌شود"
+              >
+                همه‌ی تاریخ‌ها
+              </button>
+            </div>
+          </CrudField>
+
+          <CrudField label="بازی / ایونت">
+            <select
+              value={titleFilter}
+              onChange={(e) => {
+                setTitleFilter(e.target.value);
+                setSlotFilter("");
+              }}
+            >
+              <option value="">همه</option>
+              {titleOptions.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
+          </CrudField>
+
+          <CrudField label="سانس">
+            <select value={slotFilter} onChange={(e) => setSlotFilter(e.target.value)}>
+              <option value="">همه</option>
+              {slotOptions.map(([start, label]) => (
+                <option key={start} value={start}>{label}</option>
+              ))}
+            </select>
+          </CrudField>
 
           <CrudField label="نوع">
-            <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
-              <option value="">همه (بازی، ایونت، تولد، اردو)</option>
+            <select
+              value={kindFilter}
+              onChange={(e) => {
+                setKindFilter(e.target.value);
+                setSlotFilter("");
+              }}
+            >
+              <option value="">همه‌ی انواع</option>
               <option value="game">بازی</option>
               <option value="event">ایونت</option>
               <option value="birthday">تولد</option>
@@ -258,6 +301,22 @@ export default function AdminBookingsPage() {
               <option value="CANCELLED">لغو شده</option>
             </select>
           </CrudField>
+
+          <CrudField label="جست‌وجو" className="bf-wide">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="نام، موبایل، کد رهگیری، بازی، توضیحات..."
+              aria-label="جست‌وجو در رزروها"
+            />
+          </CrudField>
+
+          {hasLocalFilter && (
+            <button type="button" className="bf-clear bf-wide" onClick={clearLocalFilters}>
+              حذف فیلترها و جست‌وجو
+            </button>
+          )}
         </div>
 
         {error && (
@@ -265,18 +324,6 @@ export default function AdminBookingsPage() {
             {error}
           </div>
         )}
-
-        <div className="crud-form-grid" style={{ marginTop: 12 }}>
-          <CrudField label="جست‌وجو در همه‌ی ستون‌ها">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="نام، موبایل، کد رهگیری، بازی، توضیحات..."
-              aria-label="جست‌وجو در جدول رزروها"
-            />
-          </CrudField>
-        </div>
 
         {view === "day" && !date && <div className="crud-empty">برای نمای روزانه، یک تاریخ را انتخاب کنید.</div>}
 
@@ -287,140 +334,26 @@ export default function AdminBookingsPage() {
         ) : visible.length === 0 ? (
           <div className="crud-empty">{bookings.length ? "موردی با این جست‌وجو پیدا نشد." : "رزروی پیدا نشد."}</div>
         ) : (
-          <div className="crud-table-wrap">
-            <table className="crud-table">
-              <thead>
-                <tr>
-                  <th>بازی / ایونت / تولد / اردو</th>
-                  <th>شعبه</th>
-                  <th>تاریخ</th>
-                  <th>ساعت</th>
-                  <th>مشتری</th>
-                  <th>موبایل</th>
-                  <th>کد رهگیری</th>
-                  <th>نفرات</th>
-                  <th>مبلغ کل</th>
-                  <th>پرداخت‌شده</th>
-                  <th>باقی‌مانده</th>
-                  <th>ثبت‌کننده</th>
-                  <th>زمان ثبت</th>
-                  <th>وضعیت</th>
-                  <th>عملیات</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((booking) => (
-                  <tr key={booking.id}>
-                    <td>
-                      <strong>{booking.title}</strong>{" "}
-                      <span className="crud-tag">
-                        {KIND_LABEL[booking.kind]}
-                      </span>
-                      {booking.details && (
-                        <small style={{ display: "block", color: "#7b8da3" }}>{booking.details}</small>
-                      )}
-                    </td>
-                    <td>{booking.branchName ?? "—"}</td>
-                    <td>{formatDate(booking.date)}</td>
-                    <td dir="ltr">
-                      {booking.startTime === booking.endTime ? booking.startTime : `${booking.startTime} – ${booking.endTime}`}
-                    </td>
-                    <td>
-                      {booking.customerName}{" "}
-                      <span className="crud-tag">
-                        {booking.source === "STAFF" ? "حضوری" : booking.registered ? "عضو" : "مهمان"}
-                      </span>
-                      {booking.source === "STAFF" && (
-                        <small style={{ display: "block", color: "#7b8da3" }}>
-                          {booking.note}
-                          {booking.createdByName ? ` — ثبت: ${booking.createdByName}` : ""}
-                        </small>
-                      )}
-                    </td>
-                    <td dir="ltr">{booking.customerPhone || "—"}</td>
-                    <td dir="ltr">
-                      {booking.trackingCode ?? "—"}
-                      {booking.paymentRef && (
-                        <small style={{ display: "block", color: "#7b8da3" }}>
-                          ref: {booking.paymentRef}
-                        </small>
-                      )}
-                    </td>
-                    <td>{booking.quantity.toLocaleString("fa-IR")}</td>
-                    <td>
-                      {booking.amount.toLocaleString("fa-IR")} تومان
-                      {!!booking.discountAmount && (
-                        <small style={{ display: "block", color: "#0c8a50" }}>
-                          تخفیف {booking.discountCode}: {booking.discountAmount.toLocaleString("fa-IR")}-
-                        </small>
-                      )}
-                    </td>
-                    <td>{booking.paidAmount.toLocaleString("fa-IR")}</td>
-                    <td style={{ fontWeight: 700, color: booking.status === "CANCELLED" ? "#7b8da3" : booking.amount - booking.paidAmount > 0 ? "#b42318" : "#0c8a50" }}>
-                      {booking.status === "CANCELLED"
-                        ? "—"
-                        : booking.amount - booking.paidAmount > 0
-                          ? (booking.amount - booking.paidAmount).toLocaleString("fa-IR")
-                          : "تسویه"}
-                    </td>
-                    <td>
-                      {booking.source === "STAFF" ? (booking.createdByName ?? "پرسنل") : "آنلاین (خود مشتری)"}
-                    </td>
-                    <td>
-                      {new Date(booking.createdAt).toLocaleDateString("fa-IR", { timeZone: "Asia/Tehran" })}
-                      <small style={{ display: "block", color: "#7b8da3" }} dir="ltr">
-                        {new Date(booking.createdAt).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })}
-                      </small>
-                    </td>
-                    <td>
-                      <span
-                        className={`crud-status ${
-                          booking.status === "CANCELLED"
-                            ? "crud-status--inactive"
-                            : ""
-                        }`}
-                      >
-                        {booking.status === "PENDING" &&
-                        booking.expiresAt &&
-                        new Date(booking.expiresAt).getTime() < Date.now()
-                          ? "منقضی شده"
-                          : booking.source === "STAFF" && booking.status === "CONFIRMED"
-                            ? "ثبت حضوری"
-                            : STATUS_LABEL[booking.status]}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="crud-row-actions">
-                        <button type="button" className="crud-button crud-button--secondary" onClick={() => setEditing(booking)}>
-                          ویرایش
-                        </button>
-                        {booking.status !== "CONFIRMED" && (
-                          <button
-                            type="button"
-                            className="crud-button crud-button--secondary"
-                            disabled={busyId === booking.id}
-                            onClick={() => changeStatus(booking.id, "CONFIRMED")}
-                          >
-                            تأیید
-                          </button>
-                        )}
-                        {booking.status !== "CANCELLED" && (
-                          <button
-                            type="button"
-                            className="crud-button crud-button--danger"
-                            disabled={busyId === booking.id}
-                            onClick={() => changeStatus(booking.id, "CANCELLED")}
-                          >
-                            لغو
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="bk-sum">
+              <span>رزرو <b>{visible.length.toLocaleString("fa-IR")}</b></span>
+              <span>نفرات فعال <b>{activePeople.toLocaleString("fa-IR")}</b></span>
+              <span>دریافتی <b>{totalPaid.toLocaleString("fa-IR")}</b> تومان</span>
+              <span className="due">باقی‌مانده <b>{totalDue.toLocaleString("fa-IR")}</b> تومان</span>
+            </div>
+
+            <div className="bk-list">
+              {visible.map((booking) => (
+                <BookingRow
+                  key={booking.id}
+                  booking={booking}
+                  busy={busyId === booking.id}
+                  onEdit={() => setEditing(booking)}
+                  onStatus={(next) => changeStatus(booking.id, next)}
+                />
+              ))}
+            </div>
+          </>
         )}
       </CrudCard>
       )}

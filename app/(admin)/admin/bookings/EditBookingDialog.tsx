@@ -6,6 +6,7 @@ import { CrudField } from "@/components/admin/crud/CrudPage";
 import JalaliDateSelect from "@/components/staff/JalaliDateSelect";
 import { useFeedback } from "@/components/ui/Feedback";
 import { CHILD_AGE_LIMIT } from "@/lib/birthday-pricing";
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL } from "@/lib/payment-method";
 
 import { useDiscountPreview } from "./useDiscountPreview";
 import "./bookings-views.css";
@@ -25,6 +26,7 @@ export type EditableBooking = {
   quantity: number;
   amount: number;
   paidAmount: number;
+  paymentMethod?: string | null;
   status: "PENDING" | "CONFIRMED" | "CANCELLED";
   note: string | null;
   discountCode?: string | null;
@@ -73,6 +75,7 @@ export default function EditBookingDialog({
   const [amount, setAmount] = useState(String(booking.amount));
   const [amountTouched, setAmountTouched] = useState(false);
   const [paid, setPaid] = useState(String(booking.paidAmount));
+  const [paymentMethod, setPaymentMethod] = useState(booking.paymentMethod ?? "");
   const [discountPercent, setDiscountPercent] = useState(booking.discountPercent ? String(booking.discountPercent) : "");
   const [discountCode, setDiscountCode] = useState(booking.discountCode ?? "");
 
@@ -175,6 +178,7 @@ export default function EditBookingDialog({
       startTime,
       amount: total,
       paidAmount: paidNum,
+      paymentMethod,
       discountPercent: pct,
       discountCode: discountCode.trim(),
       listAmount,
@@ -338,6 +342,14 @@ export default function EditBookingDialog({
           </CrudField>
           <CrudField label="باقی‌مانده">
             <input readOnly tabIndex={-1} value={remaining > 0 ? `${fa(remaining)} تومان` : "تسویه شده"} style={{ color: remaining > 0 ? "#b42318" : "#0c8a50", fontWeight: 700 }} />
+          </CrudField>
+          <CrudField label="نوع پرداخت">
+            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
+              <option value="">ثبت نشده</option>
+              {PAYMENT_METHODS.map((m) => (
+                <option key={m} value={m}>{PAYMENT_METHOD_LABEL[m]}</option>
+              ))}
+            </select>
           </CrudField>
         </div>
 
