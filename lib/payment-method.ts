@@ -6,7 +6,7 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   GATEWAY: "درگاه",
   CARD_TO_CARD: "کارت به کارت",
-  POS: "کارتخوان",
+  POS: "پوز",
   CASH: "نقدی",
 };
 
