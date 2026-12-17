@@ -243,7 +243,7 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
 
       <div className="crud-form-grid bf-3">
         <CrudField label="تاریخ (شمسی)">
-          <JalaliDateSelect value={date} onChange={setDate} yearsBefore={0} yearsAfter={1} />
+          <JalaliDateSelect value={date} onChange={setDate} yearsBefore={1} yearsAfter={1} />
         </CrudField>
 
         {camp ? (
@@ -255,7 +255,7 @@ export default function StaffPartyForm({ mode, onCreated, onClose }: { mode: "bi
             <select value={startTime} onChange={(e) => setStartTime(e.target.value)} disabled={!slots.length}>
               <option value="">{slots.length ? "انتخاب کنید" : "در حال دریافت..."}</option>
               {slots.map((s) => (
-                <option key={s.startTime} value={s.startTime} disabled={s.status !== "available"}>
+                <option key={s.startTime} value={s.startTime} disabled={s.status === "full"}>
                   {s.startTime} – {s.endTime}{s.status === "full" ? " (رزرو شده)" : s.status === "past" ? " (گذشته)" : ""}
                 </option>
               ))}

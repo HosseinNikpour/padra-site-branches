@@ -346,14 +346,15 @@ export async function createBooking(input: CreateBookingInput) {
 
   const today = businessNow();
 
-  if (date < today.date) {
+  // پرسنل می‌توانند برای تاریخ‌های گذشته هم رزرو (ثبت با تأخیر) ثبت کنند و تا یک سال جلوتر
+  if (!input.staff && date < today.date) {
     throw new BookingError(400, "امکان رزرو برای تاریخ گذشته وجود ندارد");
   }
 
-  if (date > addDays(today.date, BOOKING_WINDOW_DAYS)) {
+  if (date > addDays(today.date, input.staff ? 365 : BOOKING_WINDOW_DAYS)) {
     throw new BookingError(
       400,
-      `رزرو فقط برای ${BOOKING_WINDOW_DAYS} روز آینده امکان‌پذیر است`
+      input.staff ? "ثبت رزرو بیش از یک سال جلوتر ممکن نیست" : `رزرو فقط برای ${BOOKING_WINDOW_DAYS} روز آینده امکان‌پذیر است`
     );
   }
 
@@ -380,8 +381,8 @@ export async function createBooking(input: CreateBookingInput) {
     );
   }
 
-  // مشتری حضوری ممکن است وسط نوبت برسد؛ برای پرسنل فقط نوبتِ تمام‌شده بسته است
-  if (date === today.date && bizMinutes(input.staff ? slot.endTime : slot.startTime) <= today.minutes) {
+  // پرسنل برای نوبت‌های تمام‌شده هم می‌توانند ثبت کنند؛ مشتری آنلاین فقط تا شروع نوبت
+  if (!input.staff && date === today.date && bizMinutes(slot.startTime) <= today.minutes) {
     throw new BookingError(400, "زمان این نوبت گذشته است");
   }
 

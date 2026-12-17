@@ -130,8 +130,8 @@ export async function createBirthdayBooking(input: BirthdayBookingInput) {
   if (!slot) throw new BookingError(400, "ساعت انتخاب‌شده معتبر نیست");
 
   const today = nowInTehran();
-  if (!isValidDate(input.date) || input.date < today.date) throw new BookingError(400, "تاریخ معتبر نیست");
-  if (input.date === today.date && timeToMinutes(slot.startTime) <= today.minutes) {
+  if (!isValidDate(input.date) || (!input.staff && input.date < today.date)) throw new BookingError(400, "تاریخ معتبر نیست");
+  if (!input.staff && input.date === today.date && timeToMinutes(slot.startTime) <= today.minutes) {
     throw new BookingError(400, "زمان این سانس گذشته است");
   }
   const last = new Date(dbDate(today.date).getTime() + (input.staff ? 365 : BIRTHDAY_WINDOW_DAYS) * 86_400_000);
@@ -263,7 +263,7 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** اردو: تاریخ و ساعت آزاد، بدون ظرفیت سالن؛ با پکیج تولد، تولید محتوا و خدمات اضافه. */
 export async function createCampBooking(input: CampBookingInput) {
-  if (!isValidDate(input.date) || input.date < nowInTehran().date) throw new BookingError(400, "تاریخ معتبر نیست");
+  if (!isValidDate(input.date) || (!input.staff && input.date < nowInTehran().date)) throw new BookingError(400, "تاریخ معتبر نیست");
   if (!HHMM.test(input.startTime) || !HHMM.test(input.endTime) || timeToMinutes(input.endTime) < timeToMinutes(input.startTime)) {
     throw new BookingError(400, "ساعت معتبر نیست");
   }

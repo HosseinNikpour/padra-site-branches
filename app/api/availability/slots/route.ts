@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     const admin = searchParams.get("admin") === "1";
 
     if (admin) {
-      const auth = await authorize("bookings.view");
+      const auth = await authorize(["bookings.view", "bookings.create", "bookings.manage"]);
       if (!auth.ok) return auth.response;
     }
 

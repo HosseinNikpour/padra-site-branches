@@ -13,6 +13,10 @@
 .bk-sum span{display:inline-flex;gap:6px;align-items:baseline;padding:7px 12px;border-radius:10px;background:#f4f7fa;color:#34485c;font-size:12px}
 .bk-sum b{font-size:13px;color:#17212b}
 .bk-sum .due b{color:#b42318}
+.bk-sum .warn{background:#fff6e5;color:#7a4a00}.bk-sum .warn b{color:#9a5b00}
+.bk-sum--methods{margin-top:-6px;align-items:center}
+.bk-sum--methods em{font-style:normal;font-size:12px;font-weight:800;color:#5b6772}
+.bk-noshow{font-weight:800;color:#9a5b00}
 
 /* کارت رزرو: همان چیدمان موبایل در همه‌ی اندازه‌ها؛ روی صفحه‌ی بزرگ چند کارت کنار هم قرار می‌گیرند */
 .bk-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:12px;align-items:start}

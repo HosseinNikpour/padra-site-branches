@@ -11,13 +11,13 @@ import {
 import JalaliDateSelect from "@/components/staff/JalaliDateSelect";
 import "@/components/staff/staff.css";
 import { businessNow } from "@/lib/availability";
-import { paymentMethodLabel } from "@/lib/payment-method";
+import { PAYMENT_METHOD_LABEL, paymentMethodLabel } from "@/lib/payment-method";
 import { matchesQuery } from "@/lib/search";
 
 import DailyView from "./DailyView";
 import EditBookingDialog from "./EditBookingDialog";
 import BookingRow from "./BookingRow";
-import { KIND_LABEL, STATUS_LABEL, formatDate, type Booking } from "./booking-ui";
+import { KIND_LABEL, STATUS_LABEL, formatDate, noShowCount, type Booking } from "./booking-ui";
 import MonthView from "./MonthView";
 import StaffBookingForm from "./StaffBookingForm";
 import "./bookings-views.css";
@@ -185,6 +185,13 @@ export default function AdminBookingsPage() {
 
   const live = visible.filter((booking) => booking.status !== "CANCELLED");
   const totalPaid = live.reduce((sum, booking) => sum + booking.paidAmount, 0);
+  const today = businessNow();
+  const noShowTotal = visible.reduce((sum, booking) => sum + noShowCount(booking, today), 0);
+  const paidByMethod = live.reduce<Record<string, number>>((acc, booking) => {
+    const key = booking.paymentMethod ?? "NONE";
+    acc[key] = (acc[key] ?? 0) + booking.paidAmount;
+    return acc;
+  }, {});
   const totalDue = live.reduce((sum, booking) => sum + Math.max(booking.amount - booking.paidAmount, 0), 0);
 
   const activePeople = visible
@@ -338,8 +345,23 @@ export default function AdminBookingsPage() {
             <div className="bk-sum">
               <span>رزرو <b>{visible.length.toLocaleString("fa-IR")}</b></span>
               <span>نفرات فعال <b>{activePeople.toLocaleString("fa-IR")}</b></span>
+              <span className="warn" title="نفرات رزروشده‌ی سانس‌های تمام‌شده که در صفحه‌ی «نفرات» ثبت ورود نشده‌اند">
+                نیامده <b>{noShowTotal.toLocaleString("fa-IR")}</b> نفر
+              </span>
               <span>دریافتی <b>{totalPaid.toLocaleString("fa-IR")}</b> تومان</span>
               <span className="due">باقی‌مانده <b>{totalDue.toLocaleString("fa-IR")}</b> تومان</span>
+            </div>
+
+            <div className="bk-sum bk-sum--methods">
+              <em>دریافتی به تفکیک نوع پرداخت:</em>
+              {(["CARD_TO_CARD", "CASH", "POS", "GATEWAY"] as const).map((method) => (
+                <span key={method}>
+                  {PAYMENT_METHOD_LABEL[method]} <b>{(paidByMethod[method] ?? 0).toLocaleString("fa-IR")}</b> تومان
+                </span>
+              ))}
+              {(paidByMethod.NONE ?? 0) > 0 && (
+                <span className="due">نوع ثبت نشده <b>{paidByMethod.NONE.toLocaleString("fa-IR")}</b> تومان</span>
+              )}
             </div>
 
             <div className="bk-list">

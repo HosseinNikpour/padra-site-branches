@@ -69,7 +69,7 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
     let active = true;
 
     setSlotsLoading(true);
-    fetch(`/api/availability/slots?type=${type}&id=${targetId}&date=${date}`, { cache: "no-store" })
+    fetch(`/api/availability/slots?type=${type}&id=${targetId}&date=${date}&admin=1`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => active && setSlots(Array.isArray(d.slots) ? d.slots : []))
       .catch(() => active && setSlots([]))
@@ -135,7 +135,7 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
       onCreated();
 
       // ظرفیت جدید نوبت‌ها
-      const refreshed = await fetch(`/api/availability/slots?type=${type}&id=${targetId}&date=${date}`, { cache: "no-store" }).then((r) => r.json());
+      const refreshed = await fetch(`/api/availability/slots?type=${type}&id=${targetId}&date=${date}&admin=1`, { cache: "no-store" }).then((r) => r.json());
 
       setSlots(Array.isArray(refreshed.slots) ? refreshed.slots : []);
     } catch (err) {
@@ -192,7 +192,7 @@ export default function StaffBookingForm({ onCreated }: { onCreated: () => void 
           </CrudField>
 
           <CrudField label="تاریخ (شمسی)">
-            <JalaliDateSelect value={date} onChange={setDate} yearsBefore={0} yearsAfter={1} />
+            <JalaliDateSelect value={date} onChange={setDate} yearsBefore={1} yearsAfter={1} />
           </CrudField>
 
           <CrudField label="نوبت">

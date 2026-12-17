@@ -5,7 +5,9 @@ import { useState } from "react";
 
 import { paymentMethodLabel } from "@/lib/payment-method";
 
-import { KIND_LABEL, STATUS_LABEL, shortDate, type Booking } from "./booking-ui";
+import { businessNow } from "@/lib/availability";
+
+import { KIND_LABEL, STATUS_LABEL, noShowCount, shortDate, type Booking } from "./booking-ui";
 import "./bookings-list.css";
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
@@ -38,6 +40,7 @@ export default function BookingRow({
   const status = statusInfo(b);
   const cancelled = b.status === "CANCELLED";
   const remaining = Math.max(b.amount - b.paidAmount, 0);
+  const noShow = noShowCount(b, businessNow());
   const canAttend = (b.kind === "game" || b.kind === "event") && !cancelled;
 
   return (
@@ -69,6 +72,7 @@ export default function BookingRow({
 
       <div className="bk-money">
         <span className="bk-people">{fa(b.quantity)} نفر</span>
+        {noShow > 0 && <span className="bk-noshow">نیامده {fa(noShow)} نفر</span>}
         <span className="bk-amount"><b>{fa(b.amount)}</b> تومان</span>
         {cancelled ? (
           <span className="bk-rem bk-rem--off">—</span>

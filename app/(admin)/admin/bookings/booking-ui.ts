@@ -1,3 +1,5 @@
+import { bizMinutes } from "@/lib/availability";
+
 export type Booking = {
   id: number;
   kind: "game" | "event" | "birthday" | "camp";
@@ -65,4 +67,19 @@ export function shortDate(date: string) {
     day: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** سانس تمام شده است؟ (بر حسب «روز کاری»؛ ساعت‌های بعد از نیمه‌شب هنوز مال دیروز است) */
+export function sessionEnded(b: Pick<Booking, "date" | "endTime">, today: { date: string; minutes: number }) {
+  return b.date < today.date || (b.date === today.date && bizMinutes(b.endTime) <= today.minutes);
+}
+
+/**
+ * تعداد نفراتی که نیامده‌اند: فقط رزرو قطعیِ بازی/ایونتِ تمام‌شده؛
+ * هر نفرِ رزروشده که در صفحه‌ی «ثبت اطلاعات نفرات» ثبت ورود نشده باشد «نیامده» حساب می‌شود.
+ */
+export function noShowCount(b: Booking, today: { date: string; minutes: number }) {
+  if (b.kind !== "game" && b.kind !== "event") return 0;
+  if (b.status !== "CONFIRMED" || !sessionEnded(b, today)) return 0;
+  return Math.max(b.quantity - (b.attendeesCount ?? 0), 0);
 }
