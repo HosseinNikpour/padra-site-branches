@@ -10,7 +10,7 @@
 .at-bar i{display:block;height:100%;background:#0c8a50;border-radius:99px;transition:width .2s}
 
 .at-list{display:flex;flex-direction:column;gap:10px}
-.at-row{display:grid;grid-template-columns:36px minmax(160px,2fr) minmax(130px,1.2fr) 80px 120px minmax(140px,1.6fr);gap:10px;align-items:end;padding:10px 12px;border:1px solid #dde3e8;border-radius:12px;background:#fff}
+.at-row{display:grid;grid-template-columns:36px minmax(150px,2fr) minmax(120px,1.2fr) 70px 110px 90px 90px minmax(130px,1.4fr);gap:10px;align-items:end;padding:10px 12px;border:1px solid #dde3e8;border-radius:12px;background:#fff}
 .at-row.done{border-color:#9bd9b8;background:#f4fbf7}
 .at-num{align-self:center;width:30px;height:30px;border-radius:50%;background:#eef2f6;color:#33404c;display:grid;place-items:center;font-weight:800;font-size:13px}
 .at-row.done .at-num{background:#0c8a50;color:#fff}

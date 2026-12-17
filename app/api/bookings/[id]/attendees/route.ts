@@ -63,6 +63,8 @@ export async function GET(_request: Request, { params }: Params) {
         age: a.age,
         gender: a.gender ?? "",
         note: a.note ?? "",
+        coverNumber: a.coverNumber ?? "",
+        lockerNumber: a.lockerNumber ?? "",
       })),
     });
   } catch (error) {
@@ -102,6 +104,8 @@ export async function PUT(request: Request, { params }: Params) {
       age: number | null;
       gender: string | null;
       note: string | null;
+      coverNumber: string | null;
+      lockerNumber: string | null;
     }[] = [];
 
     const input = (body.attendees as unknown[]).slice(0, MAX_ATTENDEES);
@@ -115,9 +119,11 @@ export async function PUT(request: Request, { params }: Params) {
       const rawAge = String(raw.age ?? "").trim();
       const gender = String(raw.gender ?? "").trim();
       const note = String(raw.note ?? "").trim();
+      const coverNumber = String(raw.coverNumber ?? "").trim();
+      const lockerNumber = String(raw.lockerNumber ?? "").trim();
 
       // ردیف کاملاً خالی نادیده گرفته می‌شود
-      if (!fullName && !rawPhone && !rawAge && !gender && !note) continue;
+      if (!fullName && !rawPhone && !rawAge && !gender && !note && !coverNumber && !lockerNumber) continue;
 
       if (fullName.length < 2 || fullName.length > 100) {
         return NextResponse.json({ error: `نفر ${n}: نام را وارد کنید (حداقل ۲ و حداکثر ۱۰۰ کاراکتر)` }, { status: 400 });
@@ -145,7 +151,20 @@ export async function PUT(request: Request, { params }: Params) {
         return NextResponse.json({ error: `نفر ${n}: توضیحات حداکثر ۲۰۰ کاراکتر باشد` }, { status: 400 });
       }
 
-      rows.push({ bookingId: id, fullName, phone, age, gender: gender || null, note: note || null });
+      if (coverNumber.length > 20 || lockerNumber.length > 20) {
+        return NextResponse.json({ error: `نفر ${n}: شماره کاور و کمد حداکثر ۲۰ کاراکتر باشد` }, { status: 400 });
+      }
+
+      rows.push({
+        bookingId: id,
+        fullName,
+        phone,
+        age,
+        gender: gender || null,
+        note: note || null,
+        coverNumber: coverNumber || null,
+        lockerNumber: lockerNumber || null,
+      });
     }
 
     if (rows.length > booking.quantity) {

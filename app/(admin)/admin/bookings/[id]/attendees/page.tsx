@@ -24,9 +24,9 @@ type BookingInfo = {
   trackingCode: string | null;
 };
 
-type Row = { fullName: string; phone: string; age: string; gender: string; note: string };
+type Row = { fullName: string; phone: string; age: string; gender: string; note: string; coverNumber: string; lockerNumber: string };
 
-const EMPTY: Row = { fullName: "", phone: "", age: "", gender: "", note: "" };
+const EMPTY: Row = { fullName: "", phone: "", age: "", gender: "", note: "", coverNumber: "", lockerNumber: "" };
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
 function formatDate(date: string) {
@@ -66,12 +66,14 @@ export default function AttendeesPage() {
       if (!res.ok) throw new Error(data.error || "خطا در دریافت اطلاعات");
 
       const info: BookingInfo = data.booking;
-      const saved: Row[] = (data.attendees as { fullName: string; phone: string; age: number | null; gender: string; note: string }[]).map((a) => ({
+      const saved: Row[] = (data.attendees as { fullName: string; phone: string; age: number | null; gender: string; note: string; coverNumber: string; lockerNumber: string }[]).map((a) => ({
         fullName: a.fullName,
         phone: a.phone,
         age: a.age ? String(a.age) : "",
         gender: a.gender,
         note: a.note,
+        coverNumber: a.coverNumber,
+        lockerNumber: a.lockerNumber,
       }));
 
       setBooking(info);
@@ -201,6 +203,14 @@ export default function AttendeesPage() {
                         <option value="MALE">پسر / آقا</option>
                         <option value="FEMALE">دختر / خانم</option>
                       </select>
+                    </CrudField>
+
+                    <CrudField label="شماره کاور">
+                      <input value={row.coverNumber} onChange={(e) => update(i, { coverNumber: e.target.value })} dir="ltr" maxLength={20} autoComplete="off" />
+                    </CrudField>
+
+                    <CrudField label="شماره کمد">
+                      <input value={row.lockerNumber} onChange={(e) => update(i, { lockerNumber: e.target.value })} dir="ltr" maxLength={20} autoComplete="off" />
                     </CrudField>
 
                     <CrudField label="توضیحات">
