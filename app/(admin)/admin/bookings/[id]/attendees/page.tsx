@@ -24,9 +24,9 @@ type BookingInfo = {
   trackingCode: string | null;
 };
 
-type Row = { fullName: string; phone: string; age: string; gender: string; note: string; coverNumber: string; lockerNumber: string };
+type Row = { id: number | null; fullName: string; phone: string; age: string; gender: string; note: string; coverNumber: string; lockerNumber: string };
 
-const EMPTY: Row = { fullName: "", phone: "", age: "", gender: "", note: "", coverNumber: "", lockerNumber: "" };
+const EMPTY: Row = { id: null, fullName: "", phone: "", age: "", gender: "", note: "", coverNumber: "", lockerNumber: "" };
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
 function formatDate(date: string) {
@@ -66,7 +66,8 @@ export default function AttendeesPage() {
       if (!res.ok) throw new Error(data.error || "خطا در دریافت اطلاعات");
 
       const info: BookingInfo = data.booking;
-      const saved: Row[] = (data.attendees as { fullName: string; phone: string; age: number | null; gender: string; note: string; coverNumber: string; lockerNumber: string }[]).map((a) => ({
+      const saved: Row[] = (data.attendees as { id: number; fullName: string; phone: string; age: number | null; gender: string; note: string; coverNumber: string; lockerNumber: string }[]).map((a) => ({
+        id: a.id,
         fullName: a.fullName,
         phone: a.phone,
         age: a.age ? String(a.age) : "",

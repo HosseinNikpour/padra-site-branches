@@ -840,6 +840,9 @@ model BookingAttendee {
   coverNumber  String? // شماره کاور
   lockerNumber String? // شماره کمد
 
+  /// نتیجه‌ی مراحل بازی: رشته‌ی ۵ حرفی از W (برد) / L (باخت) / - (نامشخص)؛ مثلاً "WWL--"
+  roundResults String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

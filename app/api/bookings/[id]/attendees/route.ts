@@ -58,6 +58,7 @@ export async function GET(_request: Request, { params }: Params) {
         trackingCode: booking.trackingCode,
       },
       attendees: booking.attendees.map((a) => ({
+        id: a.id,
         fullName: a.fullName,
         phone: a.phone ?? "",
         age: a.age,
@@ -98,6 +99,7 @@ export async function PUT(request: Request, { params }: Params) {
     }
 
     const rows: {
+      id: number | null;
       bookingId: number;
       fullName: string;
       phone: string | null;
@@ -113,6 +115,9 @@ export async function PUT(request: Request, { params }: Params) {
     for (let i = 0; i < input.length; i++) {
       const raw = (input[i] ?? {}) as Record<string, unknown>;
       const n = i + 1;
+
+      const rawId = Number(raw.id);
+      const attendeeId = Number.isInteger(rawId) && rawId > 0 ? rawId : null;
 
       const fullName = String(raw.fullName ?? "").trim();
       const rawPhone = String(raw.phone ?? "").trim();
@@ -156,6 +161,7 @@ export async function PUT(request: Request, { params }: Params) {
       }
 
       rows.push({
+        id: attendeeId,
         bookingId: id,
         fullName,
         phone,
@@ -174,9 +180,43 @@ export async function PUT(request: Request, { params }: Params) {
       );
     }
 
+    // ردیف‌های قبلی با شناسه به‌روزرسانی می‌شوند (تا نتیجه‌ی مراحل بازی از بین نرود)،
+    // ردیف‌های جدید ساخته و ردیف‌های حذف‌شده پاک می‌شوند.
+    const existingIds = new Set(booking.attendees.map((a) => a.id));
+    const used = new Set<number>();
+    const toUpdate: typeof rows = [];
+    const toCreate: typeof rows = [];
+
+    for (const row of rows) {
+      if (row.id && existingIds.has(row.id) && !used.has(row.id)) {
+        used.add(row.id);
+        toUpdate.push(row);
+      } else {
+        toCreate.push(row);
+      }
+    }
+
+    const toDelete = [...existingIds].filter((existing) => !used.has(existing));
+
     await prisma.$transaction([
-      prisma.bookingAttendee.deleteMany({ where: { bookingId: id } }),
-      prisma.bookingAttendee.createMany({ data: rows }),
+      prisma.bookingAttendee.deleteMany({ where: { id: { in: toDelete }, bookingId: id } }),
+      ...toUpdate.map((row) =>
+        prisma.bookingAttendee.update({
+          where: { id: row.id as number },
+          data: {
+            fullName: row.fullName,
+            phone: row.phone,
+            age: row.age,
+            gender: row.gender,
+            note: row.note,
+            coverNumber: row.coverNumber,
+            lockerNumber: row.lockerNumber,
+          },
+        })
+      ),
+      prisma.bookingAttendee.createMany({
+        data: toCreate.map(({ id: _ignored, ...data }) => data), // eslint-disable-line @typescript-eslint/no-unused-vars
+      }),
     ]);
 
     return NextResponse.json({ ok: true, count: rows.length });

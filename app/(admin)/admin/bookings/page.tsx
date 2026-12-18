@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useFeedback } from "@/components/ui/Feedback";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -205,6 +207,11 @@ export default function AdminBookingsPage() {
       description="رزروهای ثبت‌شده‌ی مشتریان. لغو یک رزرو، ظرفیت آن نوبت را بلافاصله آزاد می‌کند."
       count={visible.length}
       countLabel="رزرو"
+      headerAction={
+        <Link href="/admin/bookings/rounds" className="crud-button crud-button--secondary">
+          نتایج مراحل بازی
+        </Link>
+      }
     >
       <StaffBookingForm onCreated={load} />
 
